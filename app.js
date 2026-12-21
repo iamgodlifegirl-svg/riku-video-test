@@ -65,9 +65,9 @@ const OUTFITS = [
   { id: 'sport', name: '운동복', desc: '준비 중', ok: false, emoji: '👟', thumb: 'sport' },
 ];
 const OUTFIT_NAME = { default: '기본 복', mint: '민트 후드', gakuran: '가쿠란' };
-/* 드레스룸 미리보기 캐릭터 클립 접두어 (media/v2char/<base>-18/19/20.mp4) */
+/* 드레스룸 미리보기 정지 이미지 접두어 (media/characters/riku-<base>/front-still.png) */
 const OUTFIT_CHAR_BASE = { default: 'basic', mint: 'mint', gakuran: 'gakuran' };
-/* 메인 홈 옷 반영은 v3 합성 구조 복원이 필요해 보류 — 현재 state.outfit은 드레스룸 미리보기(v2char 클립)에만 반영된다.
+/* 메인 홈 옷 반영은 v3 합성 구조 복원이 필요해 보류 — 현재 state.outfit은 드레스룸 미리보기(정지 이미지 front-still.png)에만 반영된다.
    (메인 화면은 배경·캐릭터가 합성된 960×540 clean 클립을 그대로 재생하므로 옷별 홈 클립이 없다) */
 
 const DEFAULT_SETTINGS = { overlays: true };
@@ -1292,7 +1292,7 @@ function goInterior() {
 }
 
 /* 옷장 미리보기 배경 클립: 민트 후드는 20(민트 옷장 장면 클립), 기본 복·가쿠란은 18.
-   (가쿠란 홈 배경 클립은 clean 클립에 없고, 드레스룸 안에서는 미리보기 캐릭터(v2char)가 가쿠란을 보여 준다)
+   (가쿠란 홈 배경 클립은 clean 클립에 없고, 드레스룸 안에서는 미리보기 정지 이미지(front-still.png)가 가쿠란을 보여 준다)
    ※ 드레스룸 갈아입기 전환(19 빙글 → 20 포즈)은 쓰지 않는다. 여기 20은 옷장 배경 전용이다. */
 function previewClip() { return state.outfit === 'mint' ? '20' : '18'; }
 
