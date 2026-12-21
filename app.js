@@ -837,9 +837,52 @@ function chromaLoop(ts) {
   if (charHamtaro.readyState >= 2 && charHamtaro.videoWidth) chromaDraw('hamtaro', charHamtaro, true, FULL_VERTS);
 }
 
+/* ───── 옷별 장면 영상 교체 훅 ─────
+   도아 님 구상: 옷마다 배경까지 들어간 장면 영상 세트를 받아 같은 이름 규칙으로 갈아끼우면
+   그 옷을 입은 장면이 된다.
+   · 기본 복(default)은 지금처럼 media/NN_….mp4 를 그대로 쓴다.
+   · 옷별 세트가 도착하면 media/scene-outfits.json 의 outfits[<옷이름>] 에 그 세트의 클립 파일명을 적는다.
+       예: { "outfits": { "mint": ["18_wardrobe_preview.mp4", "20_wardrobe_done.mp4"] } }
+     그러면 그 클립은 media/NN_…_<옷이름>.mp4 로 재생한다(옷 이름: basic · mint · gakuran, 나중에 red-raglan).
+   · 적어 둔 파일이 실제로 없어 영상 오류가 나면 원래 클립(media/NN_….mp4)으로 조용히 폴백한다.
+   · 지금은 outfits 가 비어 있어 요청·재생 모두 이전과 똑같다(없는 파일을 찔러 보는 404 요청도 없다). */
+const OUTFIT_SCENE_TAG = { default: 'basic', mint: 'mint', gakuran: 'gakuran', 'red-raglan': 'red-raglan' };
+const OUTFIT_SCENE_MANIFEST = 'media/scene-outfits.json';
+let outfitSceneOutfits = {};          // { mint: ['18_....mp4', ...], ... }
+let outfitSceneManifestAsked = false;
+const outfitSceneFailed = new Set();  // 옷 버전 재생이 실패해 폴백된 src — 다시 시도하지 않는다
+let currentClip = null;
+let currentClipNativeLoop = false;
+function outfitSceneTag() { return OUTFIT_SCENE_TAG[state.outfit] || 'basic'; }
+function hasOutfitScene(clip) {
+  const list = outfitSceneOutfits[outfitSceneTag()];
+  return Array.isArray(list) && list.indexOf(clip.file) >= 0;
+}
+function outfitSceneFile(clip) {
+  if (!hasOutfitScene(clip)) return clip.file;
+  const variant = clip.file.replace(/\.mp4$/, `_${outfitSceneTag()}.mp4`);
+  return outfitSceneFailed.has(`media/${variant}`) ? clip.file : variant;
+}
+function loadOutfitSceneManifest() {
+  if (outfitSceneManifestAsked) return;
+  outfitSceneManifestAsked = true;
+  if (typeof fetch !== 'function') return;
+  fetch(OUTFIT_SCENE_MANIFEST, { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (!j || !j.outfits || typeof j.outfits !== 'object') return;
+      outfitSceneOutfits = j.outfits;
+      // 매니페스트가 늦게 왔고 지금 재생 중인 클립에 옷 버전이 있으면 바로 그 버전으로 바꿔 재생한다
+      if (currentClip && hasOutfitScene(currentClip)) setVideo(currentClip, currentClipNativeLoop);
+    })
+    .catch(() => {});
+}
+
 function setVideo(clip, nativeLoop) {
   // 영상은 원래 클린 클립(media/*.mp4) 그대로 — v3로 새로 그린 장면은 쓰지 않는다
-  const src = `media/${clip.file}`;
+  currentClip = clip;
+  currentClipNativeLoop = !!nativeLoop;
+  const src = `media/${outfitSceneFile(clip)}`;     // 옷별 장면 세트가 있으면 media/NN_…_<옷이름>.mp4
   currentClipKey = clip.file.replace(/\.mp4$/, '');
   try { video.classList.remove('is-idol-bounce'); } catch (err) { /* noop */ }
   if (currentSrc === src) {
@@ -868,8 +911,15 @@ function setVideo(clip, nativeLoop) {
 
 video.addEventListener('ended', () => player.handleEnded());
 video.addEventListener('error', () => {
-  if (!video.getAttribute('src')) return;
-  showToast(`영상을 불러오지 못했어요: ${video.getAttribute('src')}`);
+  const attr = video.getAttribute('src');
+  if (!attr) return;
+  // 옷별 장면(_<옷이름>.mp4)을 불러오지 못하면 토스트 없이 원래 클립으로 조용히 폴백한다
+  if (currentClip && attr === `media/${outfitSceneFile(currentClip)}` && attr !== `media/${currentClip.file}`) {
+    outfitSceneFailed.add(attr);
+    setVideo(currentClip, currentClipNativeLoop);
+    return;
+  }
+  showToast(`영상을 불러오지 못했어요: ${attr}`);
 });
 video.addEventListener('loadeddata', () => { tapPromptShown = false; tapPlay.hidden = true; });
 tapPlay.addEventListener('click', ensurePlaying);
@@ -1278,7 +1328,7 @@ function exitHouse() {
 
 /* 옷 갈아입기: 그리드 아이콘을 누르면 opts.fromCard=true로 바로 호출(같은 옷이어도 즉시 그 옷 차림),
    하단 [갈아입기] 버튼은 고른 옷이 지금 옷과 다를 때만 바꾼다.
-   전환 연출(19 빙글 → 20 완료 포즈 → 미세 바운스) 없이 선택한 옷의 대기(idle) 클립으로 바로 바꿔 정면으로 서 있게 한다. */
+   전환 연출(19 빙글 → 20 완료 포즈 → 미세 바운스) 없이 — 드레스룸 가운데 캐릭터는 그 옷의 정지 이미지(front-still.png)로 즉시 바뀐다. */
 function changeOutfit(opts = {}) {
   const target = ui.wardrobeSel;
   if (!target) return;
@@ -1292,7 +1342,7 @@ function changeOutfit(opts = {}) {
   ui.homePhase = 'wardrobe-done';       // 갈아입기 완료 상태: [갈아입기]를 누르면 드레스룸을 닫고 옷장 장면으로
   // 드레스룸 뒤 배경(옷장 장면)도 새 옷에 맞는 미리보기 클립으로 — 19/20 전환 클립은 재생하지 않는다
   player.play([previewClip()], { loop: true });
-  applyOverlays();                      // renderWardrobe → syncDressroomChar: <outfit>-idle.mp4 로 바로 교체·재생
+  applyOverlays();                      // renderWardrobe → syncDressroomChar: 그 옷의 정면 정지 이미지(front-still.png)로 즉시 교체
   if (target === 'gakuran') {
     burst('confetti');
     showBubble([{ name: '리쿠', text: '완료! 가쿠란으로 갈아입었어!' }], { burstPop: true });
@@ -1309,7 +1359,8 @@ function changeOutfit(opts = {}) {
 /* ───────────── 드레스룸 (옷장 — 참조 사진 IMG_4213) ───────────── */
 
 /* 드레스룸 옷 그리드 — 실제로 입을 수 있는 옷(기본 복·민트 후드·가쿠란) 카드.
-   썸네일 media/dressroom/{basic,mint,gakuran}.png: 가쿠란은 riku-gakuran-layers/front 파츠 합성, 기본 복·민트는 18 대기 클립 상반신 크롭(투명 PNG 176×176).
+   썸네일 media/dressroom/{basic,mint,gakuran}.png: 세 옷 모두 같은 구도(상반신 얼굴 중심, 투명 PNG 176×176).
+   2026-12-21 가쿠란만 따로 놓여 있던 평면 옷 부품 이미지를 riku-gakuran/front-still.png 머리 꼭대기~가슴 아래 크롭으로 다시 만듦.
    data-dr-item 번호는 기존 핸들러·테스트 호환용(0=민트 후드, 1=기본 복, 2=가쿠란). */
 const DR_OUTFIT_CARDS = [
   { idx: 1, id: 'default', name: '기본 복', img: 'media/dressroom/basic.png' },
@@ -1338,9 +1389,9 @@ function openDressroom() {
   ui.drOverride = null;
   hideBubble();
   buildDressroom();
+  preloadDressroomStills();
   applyOverlays();
   renderWardrobe();
-  syncDrCanvasSize();
 }
 function closeDressroom() {
   ui.dressroom = false;
@@ -2011,142 +2062,49 @@ function renderAccordions() {
   accHost.innerHTML = ACCORDION_DEFS.map(accordionHTML).join('');
 }
 
-/* ───────────── 드레스룸 미리보기 크로마키 합성 ─────────────
-   레이어 v2(원본 그림에서 분리한 캐릭터, 마젠타 배경)만 연노랑 미리보기 틀 가운데에 그린다.
-   방·거울·소품 배경 없이 캐릭터만, 자주색 번짐(despill) 제거. */
-const drCanvas = $('#drCanvas');
-const drChar = $('#drChar');
-let drGL = null, drReady = false, drProg = null, drBuf = null, drTex = null;
-/* 캔버스 백킹 스토어를 실제 표시 크기(미리보기 틀 크기 × DPR)에 맞춘다.
-   고정 360×420 백킹 스토어를 CSS로 늘리면 틀 비율에 따라 가로/세로 배율이 달라져 리쿠가 찌그러진다.
-   표시 크기가 바뀌는 시점(드레스룸 열기·resize·orientationchange)에만 호출하고, 렌더 루프에서는 부르지 않는다. */
-function syncDrCanvasSize() {
-  if (!drCanvas) return;
-  const r = drCanvas.getBoundingClientRect();
-  if (!r.width || !r.height) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
-  if (drCanvas.width !== w || drCanvas.height !== h) {
-    drCanvas.width = w;
-    drCanvas.height = h;
-    // 크기가 바뀌면 WebGL 뷰포트도 다음 드로우 전에 새 크기로 (drLoop에서도 매 프레임 설정)
-    if (drGL) drGL.viewport(0, 0, w, h);
-  }
-}
-function initDrChroma() {
-  if (drReady) return true;
-  if (!drCanvas) return false;
-  let g = null;
-  try { g = drCanvas.getContext('webgl', { alpha: false, antialias: false }); } catch (e) { g = null; }
-  if (!g) return false;
-  const sh = (type, src) => {
-    const shd = g.createShader(type); g.shaderSource(shd, src); g.compileShader(shd);
-    if (!g.getShaderParameter(shd, g.COMPILE_STATUS)) { console.warn('[drchroma]', g.getShaderInfoLog(shd)); return null; }
-    return shd;
-  };
-  const vs = sh(g.VERTEX_SHADER, 'attribute vec2 a_pos; attribute vec2 a_uv; varying vec2 v_uv; void main(){ v_uv = a_uv; gl_Position = vec4(a_pos, 0.0, 1.0); }');
-  const fs = sh(g.FRAGMENT_SHADER, `precision mediump float; varying vec2 v_uv; uniform sampler2D u_tex;
-    void main(){
-      vec4 c = texture2D(u_tex, v_uv);
-      float m = min(c.r, c.b) - c.g;            // 자주색(마젠타) 정도 — 배경 1, 피부·옷은 0 이하
-      float a = 1.0 - smoothstep(0.16, 0.42, m);
-      float spill = max(0.0, m + 0.06) * a;     // 자주색 번짐을 초록 쪽으로 당겨 제거
-      vec3 rgb = c.rgb;
-      rgb.r -= spill * 0.55;
-      rgb.b -= spill * 0.55;
-      gl_FragColor = vec4(rgb, a);
-    }`);
-  if (!vs || !fs) return false;
-  const prog = g.createProgram(); g.attachShader(prog, vs); g.attachShader(prog, fs); g.linkProgram(prog);
-  if (!g.getProgramParameter(prog, g.LINK_STATUS)) { console.warn('[drchroma]', g.getProgramInfoLog(prog)); return false; }
-  drProg = { prog, aPos: g.getAttribLocation(prog, 'a_pos'), aUV: g.getAttribLocation(prog, 'a_uv'), uTex: g.getUniformLocation(prog, 'u_tex') };
-  g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
-  g.viewport(0, 0, drCanvas.width, drCanvas.height);
-  drBuf = g.createBuffer();
-  g.bindBuffer(g.ARRAY_BUFFER, drBuf);
-  g.bufferData(g.ARRAY_BUFFER, new Float32Array(16), g.DYNAMIC_DRAW);
-  drTex = g.createTexture();
-  g.bindTexture(g.TEXTURE_2D, drTex);
-  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
-  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
-  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
-  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
-  drGL = g; drReady = true;
-  return true;
+/* ───────────── 드레스룸 미리보기 — 정지 이미지 ─────────────
+   2026-12-21 도아 님 지시: 드레스룸 가운데 리쿠는 움직이지 않는 정면 정지 이미지로.
+   · 원본: media/characters/riku-{basic,mint,gakuran}/front-still.png (400×768 투명 PNG, 팔다리 온전·정면)
+   · 회전(19)·완료 포즈(20)·바운스·idle 영상(<outfit>-idle.mp4)은 드레스룸에서 더 이상 쓰지 않는다
+     (영상 파일은 삭제하지 않고 남겨 둠). 연노랑 틀 안 배치·비율은 CSS(.dr-still)가 맡는다. */
+const drStill = $('#drStill');
+const DR_STILL_OUTFITS = ['basic', 'mint', 'gakuran'];
+const drStillCache = {};        // 옷별 정지 이미지 미리 불러오기(카드 탭 즉시 교체용)
+function drStillPath(base) { return `media/characters/riku-${base}/front-still.png`; }
+function preloadDressroomStills() {
+  DR_STILL_OUTFITS.forEach((base) => {
+    if (drStillCache[base]) return;
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = drStillPath(base);
+    drStillCache[base] = im;
+  });
 }
 function drPreviewOutfit() {
-  // 미리보기는 항상 지금 입은 옷(state.outfit) — 옷을 바꾸면 state.outfit이 즉시 바뀐다
+  // 미리보기는 항상 지금 입은 옷(state.outfit) — 옷 카드를 누르면 state.outfit이 즉시 바뀐다
   return state.outfit;
 }
 function drPreviewPhase() {
-  // 회전(spin)·포즈(pose)·바운스(bounce) 전환 없음 — 항상 대기(idle) 영상 그대로
-  return 'idle';
+  // 정지 이미지라 전환 단계가 없다 — 항상 'still'
+  return 'still';
 }
 function drState() { return drPreviewPhase(); }
 function syncDressroomChar() {
-  if (!drChar || !dressroomEl) return;
-  if (dressroomEl.hidden) { try { drChar.pause(); } catch (e) { /* noop */ } return; }
+  if (!drStill || !dressroomEl) return;
+  const pv = document.querySelector('#drPreview');
+  if (pv) pv.dataset.anim = drState();
+  if (dressroomEl.hidden) return;
   const base = OUTFIT_CHAR_BASE[drPreviewOutfit()] || 'basic';
-  // 옷 카드를 누르면 그 옷의 idle 클립(<outfit>-idle.mp4, 정면)으로 바로 교체·루프 재생한다
-  // (10_house-interior_idle 레이어를 v2 프레이밍으로 맞춘 실제 idle 클립)
-  const file = `${base}-idle`;
-  const clipName = `${base}-18`;     // dataset.clip은 기존 테스트 호환용 이름(실제 파일은 <outfit>-idle.mp4)
-  const changed = drChar.dataset.clip !== clipName || drChar.dataset.file !== file;
-  if (changed) {
-    drChar.dataset.clip = clipName;
-    drChar.dataset.file = file;
-    drChar.loop = true;
-    drChar.src = `media/v2char/${file}.mp4`;
-    drChar.load();
-  } else {
-    drChar.loop = true;
-  }
-  try { const p = drChar.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* noop */ }
-}
-function drVerts() {
-  const W = drCanvas.width, H = drCanvas.height;
-  const CX = 0.50, FEET = 0.83, CH = 0.50;      // 레이어 v2 캐릭터: 중심 x 50%, 발밑 83%, 높이 50%
-  const CHAR_SCALE = 0.90;                      // 가로세로 비율은 그대로, 전체 크기만 90%로 줄임 (발이 하단 버튼 바에 가리지 않게)
-  const FEET_Y = 0.78;                          // 발밑을 캔버스 높이의 78%에 (기존 0.88 → 위로 10% 올림)
-  // idle: 인위적 스케일·회전·바운스 없음 — 실제 idle 클립(<outfit>-idle.mp4)의 정면 모습을 그대로 그린다
-  const desiredH = 0.78 * H * CHAR_SCALE;
-  const k = desiredH / (CH * 540);
-  const fw = 960 * k, fh = 540 * k;
-  const left = 0.5 * W - CX * fw;
-  const top = FEET_Y * H - FEET * fh;
-  const x0 = (left / W) * 2 - 1, x1 = ((left + fw) / W) * 2 - 1;
-  const y0 = 1 - (top / H) * 2, y1 = 1 - ((top + fh) / H) * 2;
-  return [x0, y0, 0, 0, x0, y1, 0, 1, x1, y0, 1, 0, x1, y1, 1, 1];
-}
-function drLoop() {
-  requestAnimationFrame(drLoop);
-  if (!drReady) return;
-  if (!dressroomEl || dressroomEl.hidden) return;
-  const anim = drState();
-  const prev = document.querySelector('#drPreview');
-  if (prev) prev.dataset.anim = anim;
-  const g = drGL;
-  g.viewport(0, 0, drCanvas.width, drCanvas.height);
-  g.clearColor(249 / 255, 239 / 255, 174 / 255, 1);
-  g.clear(g.COLOR_BUFFER_BIT);
-  if (drChar.readyState >= 2 && drChar.videoWidth) {
-    g.enable(g.BLEND);
-    g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
-    g.activeTexture(g.TEXTURE0);
-    g.bindTexture(g.TEXTURE_2D, drTex);
-    try { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, drChar); } catch (e) { return; }
-    g.useProgram(drProg.prog);
-    g.uniform1i(drProg.uTex, 0);
-    g.bindBuffer(g.ARRAY_BUFFER, drBuf);
-    g.bufferData(g.ARRAY_BUFFER, new Float32Array(drVerts()), g.DYNAMIC_DRAW);
-    g.enableVertexAttribArray(drProg.aPos);
-    g.vertexAttribPointer(drProg.aPos, 2, g.FLOAT, false, 16, 0);
-    g.enableVertexAttribArray(drProg.aUV);
-    g.vertexAttribPointer(drProg.aUV, 2, g.FLOAT, false, 16, 8);
-    g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  const file = `${base}-still`;
+  const clipName = `${base}-18`;     // dataset.clip은 기존 테스트 호환용 이름(실제 파일은 front-still.png)
+  const path = drStillPath(base);
+  if (drStill.dataset.file !== file || drStill.dataset.clip !== clipName || drStill.getAttribute('src') !== path) {
+    drStill.dataset.file = file;
+    drStill.dataset.clip = clipName;
+    drStill.dataset.outfitBase = base;
+    drStill.src = path;              // 카드 탭 → 즉시 그 옷의 정면 정지 이미지로 교체(애니메이션 없음)
   }
 }
-if (initDrChroma()) requestAnimationFrame(drLoop);
 
 /* ─────────────────────────── 옷장 카드 ─────────────────────────── */
 
@@ -2159,7 +2117,6 @@ function renderWardrobe() {
   dressroomEl.hidden = !showDr;
   syncDressroomChar();
   if (!showDr) return;
-  syncDrCanvasSize();
   buildDressroom();
   const curName = OUTFIT_NAME[state.outfit] || '기본 복';
   drPreviewLabel.textContent = `지금 입은 옷: ${curName}`;
@@ -2507,12 +2464,12 @@ drTabs.addEventListener('click', (e) => {
 dressroomEl.addEventListener('click', (e) => {
   const it = e.target.closest('[data-dr-item]');
   if (!it || it.hidden || !it.dataset.outfit) return;
-  if (ui.homePhase === 'wardrobe-change') return;      // 빙글 도는 중에는 다른 아이콘 무시
+  if (ui.homePhase === 'wardrobe-change') return;      // 갈아입는 중에는 다른 아이콘 무시
   const idx = Number(it.dataset.drItem);
   ui.dressroomSel = idx;
   ui.wardrobeSel = it.dataset.outfit;     // 기본 복·민트 후드·가쿠란 카드에서 고른 옷
   renderWardrobe();
-  changeOutfit({ fromCard: true });       // 아이콘을 누르면 회전 없이 그 옷의 idle 클립으로 바로 바뀌어 정면으로 선다
+  changeOutfit({ fromCard: true });       // 아이콘을 누르면 그 옷의 정면 정지 이미지로 바로 바뀐다
 });
 drBack.addEventListener('click', closeDressroom);
 drWear.addEventListener('click', () => {
@@ -2617,8 +2574,8 @@ function updateStageScale() {
   if (bub.full && !bub.typing) fitBubble();
 }
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updateStageScale).observe(stage);
-window.addEventListener('resize', () => { updateStageScale(); syncDrCanvasSize(); renderMenuLabels(); });
-window.addEventListener('orientationchange', () => setTimeout(() => { updateStageScale(); syncDrCanvasSize(); renderMenuLabels(); }, 250));
+window.addEventListener('resize', () => { updateStageScale(); renderMenuLabels(); });
+window.addEventListener('orientationchange', () => setTimeout(() => { updateStageScale(); renderMenuLabels(); }, 250));
 
 /* ─────────────────────────── 대기 중 리액션 (홈=wave, 메인=music-note) ─────────────────────────── */
 
@@ -2652,6 +2609,7 @@ function init() {
   renderStudy();
   renderExercise();
   applyOverlays();
+  loadOutfitSceneManifest();      // 옷별 장면 영상 세트 목록(media/scene-outfits.json) 읽기 — 지금은 비어 있음
 
   /* 탭 UI 초기 상태 */
   $$('.tab').forEach((b) => {

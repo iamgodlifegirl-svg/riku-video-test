@@ -111,3 +111,11 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - 대기 화면은 실제 idle 클립(`media/v2char/{basic,mint,gakuran}-idle.mp4` = `10_house-interior_idle` 레이어를 v2 프레이밍으로 맞춤)을 루프 재생. 가쿠란 19·20은 `riku-gakuran` 세트에서 v2 프레이밍으로 맞춰 넣음.
 - 오프닝 레이어(`work/opening-layers/.../characters/riku-gakuran/opening_char.mp4`)는 추가만 해 두었고 앱 오프닝 흐름에는 미연결.
 
+## 2026-12-21 추가 2 — 드레스룸 정지 이미지 · 가쿠란 아이콘 통일 · 옷별 장면 영상 훅 (요약)
+- **드레스룸 가운데 캐릭터 = 움직이지 않는 정면 정지 이미지**: `<img id="drStill">`(`media/characters/riku-{basic,mint,gakuran}/front-still.png`, 400×768 투명 PNG)로 교체. 회전(19)·완료 포즈(20)·바운스·`*-idle.mp4`·드레스룸 크로마 캔버스는 드레스룸에서 더 이상 참조하지 않는다(영상 파일은 삭제하지 않고 남겨 둠). 옷 카드를 누르면 그 옷의 정지 이미지로 즉시 교체(애니메이션 없음), 저장·토스트·“지금 입은 옷” 라벨 유지.
+- 미리보기 틀(`.dr-preview`) 안에 `.dr-still`(width 60%, `object-fit: contain`, 원본 400:768 비율) — 머리~발이 다 들어오고 좌우 여백을 남긴다(팔·손 잘림 없음).
+- **가쿠란 옷 카드 아이콘 통일**: `media/dressroom/gakuran.png` 를 머리(학생모) 꼭대기~가슴 아래를 잘라 기본 복·민트 후드와 같은 상반신 얼굴 중심 구도로 다시 제작(176×176 RGBA, 투명 배경). 생성 스크립트 `work/dressroom-icon/build_gakuran_icon.py`.
+- **옷별 장면 영상 교체 훅**: 장면 재생(`setVideo`)이 `state.outfit` 에 맞춰 `media/NN_…_<옷이름>.mp4`(옷 이름 `basic`·`mint`·`gakuran`, 나중에 `red-raglan`)를 쓸 수 있도록 준비했다. 어떤 클립에 옷 버전이 있는지는 `media/scene-outfits.json` 의 `outfits[<옷이름>]` 배열에 원래 클립 파일명으로 적는다(지금은 비어 있어 동작·요청 모두 이전과 같고, 없는 파일을 찔러 보는 404 요청도 없다). 적은 파일이 없어 영상 오류가 나면 토스트 없이 원래 클립으로 조용히 폴백한다.
+- 테스트: `work/riku-forest-web-shots3/test-runner-playwright.py` 105건 · `work/_iris-verify/verify_final.py` 30건 · `work/gakuran/verify_gakuran.py` 25건 · 훅 검증 `work/outfit-scene-hook/verify_hook.py` 7건 모두 통과.
+
+
