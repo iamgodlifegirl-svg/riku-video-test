@@ -215,7 +215,6 @@ const bubbleName = $('#bubbleName');
 const bubbleText = $('#bubbleText');
 const bubbleInner = $('#bubbleInner');
 const ddayNum = $('#ddayNum');
-const ddayLabel = $('#ddayLabel');
 const badgeCount = $('#badgeCount');
 const clockAm = $('#clockAm');
 const clockTime = $('#clockTime');
@@ -269,6 +268,7 @@ const studyList = $('#studyList');
 const studyProgress = $('#studyProgress');
 const studyResetBtn = $('#studyResetBtn');
 const exStatus = $('#exStatus');
+const exChk = $('#exChk');
 const exForm = $('#exForm');
 const exMinutes = $('#exMinutes');
 const exErr = $('#exErr');
@@ -347,8 +347,6 @@ function ddayInfo() {
 function renderDday() {
   const info = ddayInfo();
   ddayNum.textContent = info.num;
-  ddayLabel.textContent = info.label;
-  ddayLabel.hidden = !info.label;
   badgeCount.textContent = info.count;
 }
 
@@ -1304,7 +1302,13 @@ function exerciseDone(minutes) {
 
 function renderExercise() {
   const rec = exerciseRecord();
-  if (rec && rec.done) {
+  const done = !!(rec && rec.done);
+  if (exChk) {
+    exChk.classList.toggle('on', done);
+    exChk.setAttribute('aria-checked', String(done));
+    exChk.textContent = done ? '✓' : '';
+  }
+  if (done) {
     exStatus.textContent = rec.minutes
       ? `오늘 기록: ${rec.minutes}분 운동 완료! ✅`
       : '오늘 기록: 운동 완료! ✅ (운동 시간도 적어 두면 좋아요)';
@@ -1314,6 +1318,23 @@ function renderExercise() {
     exStatus.textContent = '아직 오늘 운동 기록이 없어요.';
     exStatus.classList.remove('is-done');
   }
+}
+
+/* 체크박스로 오늘 운동 완료를 켜고 끄기 — 켜면 완료 기록, 끄면 기록 취소 후 질문 말풍선으로 복귀 */
+function toggleExerciseDone() {
+  const key = todayKey();
+  const rec = state.exercise[key];
+  if (rec && rec.done) {
+    delete state.exercise[key];
+    saveState();
+    renderExercise();
+    if (ui.tab === 'exercise') {
+      askExercise();
+      showToast('오늘 운동 완료를 취소했어요');
+    }
+    return;
+  }
+  exerciseDone(null);
 }
 
 /* ───────── 공부 탭 ───────── */
@@ -2311,8 +2332,9 @@ boardBack.addEventListener('click', () => closeBoard());
 boardAll.addEventListener('click', toggleAllBoard);
 boardAdd.addEventListener('click', () => openItemDialog({ mode: 'add', kind: 'todo' }));
 
-/* 운동: 말풍선 안 "예!" 버튼 + 시간 폼 */
+/* 운동: 말풍선 안 "예!" 버튼 + 시간 폼 + 기록 카드 오른쪽 완료 체크박스 */
 exYesBtn.addEventListener('click', () => exerciseDone(null));
+exChk.addEventListener('click', toggleExerciseDone);
 exForm.addEventListener('submit', (e) => {
   e.preventDefault();
   exErr.hidden = true;
