@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>모여봐요 リク의 숲 — 영상 재생 테스트</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;background:#fdf6e9;color:#5b4a3a}
+  main{max-width:720px;margin:0 auto;padding:16px}
+  h1{font-size:20px;text-align:center;margin:8px 0 14px}
+  .stage{background:#fff;border-radius:24px;padding:10px;box-shadow:0 4px 20px rgba(120,90,40,.12)}
+  video{width:100%;aspect-ratio:16/9;display:block;border-radius:16px;background:#e8f3e2;object-fit:cover}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0}
+  button{border:0;border-radius:999px;padding:10px 16px;background:#fff;color:#5b4a3a;font-size:15px;box-shadow:0 2px 8px rgba(120,90,40,.15);cursor:pointer}
+  button.on{background:#8fce7a;color:#fff;font-weight:700}
+  .stats{text-align:center;font-size:13px;opacity:.75;min-height:20px}
+  p.note{font-size:13px;line-height:1.6;text-align:center;opacity:.8}
+</style>
+</head>
+<body>
+<main>
+  <h1>🌲 모여봐요 リク의 숲</h1>
+  <div class="stage">
+    <!-- 영상은 이 태그 하나만 씁니다. 장면을 바꾸면 이전 영상은 메모리에서 해제됩니다. -->
+    <video id="v" muted loop playsinline preload="none"></video>
+  </div>
+  <div class="row" id="scenes"></div>
+  <div class="row">
+    <button id="opt" class="on">최적화 영상 (640×360)</button>
+    <button id="orig">원본 영상</button>
+  </div>
+  <div class="stats" id="stats"></div>
+  <p class="note">버벅임 비교용 테스트 페이지예요. 최적화/원본을 번갈아 눌러 같은 장면이 어떻게 재생되는지 봐주세요.</p>
+</main>
+<script src="config.js"></script>
+<script>
+const SCENES=[
+ ["주민센터","resident-center.mp4"],["브리핑","resident-center-briefing.mp4"],
+ ["대화","dialogue.mp4"],["완료","complete.mp4"],["집","house.mp4"],
+ ["집 게시판","house-board.mp4"],["집 들어가기/나오기","house-enter-exit.mp4"],
+ ["운동","exercise.mp4"],["옷장","wardrobe.mp4"]];
+let mode="optimized", current=SCENES[0][1];
+const v=document.getElementById("v"), stats=document.getElementById("stats"), box=document.getElementById("scenes");
+function play(file){
+  current=file;
+  v.pause(); v.removeAttribute("src"); v.load();           // 이전 디코더 해제
+  v.src=mode+"/"+file; v.play().catch(()=>{});
+  [...box.children].forEach(b=>b.classList.toggle("on",b.dataset.f===file));
+}
+SCENES.forEach(([label,file])=>{
+  const b=document.createElement("button"); b.textContent=label; b.dataset.f=file;
+  b.onclick=()=>play(file); box.appendChild(b);
+});
+const opt=document.getElementById("opt"), orig=document.getElementById("orig");
+opt.onclick=()=>{mode="optimized";opt.classList.add("on");orig.classList.remove("on");play(current)};
+orig.onclick=()=>{mode="media";orig.classList.add("on");opt.classList.remove("on");play(current)};
+setInterval(()=>{
+  if(!v.src) return;
+  const q=v.getVideoPlaybackQuality? v.getVideoPlaybackQuality():null;
+  stats.textContent=q? `${mode==="optimized"?"최적화":"원본"} · ${v.videoWidth}×${v.videoHeight} · 재생 프레임 ${q.totalVideoFrames} · 드롭 ${q.droppedVideoFrames}`:"";
+},1000);
+play(current);
+</script>
+</body>
+</html>

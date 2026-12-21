@@ -1,65 +1,222 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>모여봐요 リク의 숲 — 영상 재생 테스트</title>
-<style>
-  *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;background:#fdf6e9;color:#5b4a3a}
-  main{max-width:720px;margin:0 auto;padding:16px}
-  h1{font-size:20px;text-align:center;margin:8px 0 14px}
-  .stage{background:#fff;border-radius:24px;padding:10px;box-shadow:0 4px 20px rgba(120,90,40,.12)}
-  video{width:100%;aspect-ratio:16/9;display:block;border-radius:16px;background:#e8f3e2;object-fit:cover}
-  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0}
-  button{border:0;border-radius:999px;padding:10px 16px;background:#fff;color:#5b4a3a;font-size:15px;box-shadow:0 2px 8px rgba(120,90,40,.15);cursor:pointer}
-  button.on{background:#8fce7a;color:#fff;font-weight:700}
-  .stats{text-align:center;font-size:13px;opacity:.75;min-height:20px}
-  p.note{font-size:13px;line-height:1.6;text-align:center;opacity:.8}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F3EDDF">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="모여봐요 리쿠의 숲 — iPhone/iPad Safari 영상 재생 테스트용 독립 웹 앱 (데모 데이터)">
+  <title>모여봐요 리쿠의 숲 · 영상 재생 테스트</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A1%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<main>
-  <h1>🌲 모여봐요 リク의 숲</h1>
-  <div class="stage">
-    <!-- 영상은 이 태그 하나만 씁니다. 장면을 바꾸면 이전 영상은 메모리에서 해제됩니다. -->
-    <video id="v" muted loop playsinline preload="none"></video>
-  </div>
-  <div class="row" id="scenes"></div>
-  <div class="row">
-    <button id="opt" class="on">최적화 영상 (640×360)</button>
-    <button id="orig">원본 영상</button>
-  </div>
-  <div class="stats" id="stats"></div>
-  <p class="note">버벅임 비교용 테스트 페이지예요. 최적화/원본을 번갈아 눌러 같은 장면이 어떻게 재생되는지 봐주세요.</p>
-</main>
-<script src="config.js"></script>
-<script>
-const SCENES=[
- ["주민센터","resident-center.mp4"],["브리핑","resident-center-briefing.mp4"],
- ["대화","dialogue.mp4"],["완료","complete.mp4"],["집","house.mp4"],
- ["집 게시판","house-board.mp4"],["집 들어가기/나오기","house-enter-exit.mp4"],
- ["운동","exercise.mp4"],["옷장","wardrobe.mp4"]];
-let mode="optimized", current=SCENES[0][1];
-const v=document.getElementById("v"), stats=document.getElementById("stats"), box=document.getElementById("scenes");
-function play(file){
-  current=file;
-  v.pause(); v.removeAttribute("src"); v.load();           // 이전 디코더 해제
-  v.src=mode+"/"+file; v.play().catch(()=>{});
-  [...box.children].forEach(b=>b.classList.toggle("on",b.dataset.f===file));
-}
-SCENES.forEach(([label,file])=>{
-  const b=document.createElement("button"); b.textContent=label; b.dataset.f=file;
-  b.onclick=()=>play(file); box.appendChild(b);
-});
-const opt=document.getElementById("opt"), orig=document.getElementById("orig");
-opt.onclick=()=>{mode="optimized";opt.classList.add("on");orig.classList.remove("on");play(current)};
-orig.onclick=()=>{mode="media";orig.classList.add("on");opt.classList.remove("on");play(current)};
-setInterval(()=>{
-  if(!v.src) return;
-  const q=v.getVideoPlaybackQuality? v.getVideoPlaybackQuality():null;
-  stats.textContent=q? `${mode==="optimized"?"최적화":"원본"} · ${v.videoWidth}×${v.videoHeight} · 재생 프레임 ${q.totalVideoFrames} · 드롭 ${q.droppedVideoFrames}`:"";
-},1000);
-play(current);
-</script>
+<div class="app" id="app">
+
+  <!-- ───────────── 상단: 로고 프레임 ───────────── -->
+  <header class="topbar">
+    <div class="logo-pill" id="logoPill">
+      <div class="logo-frame" id="logoFrame" data-logo="riku">
+        <img id="logoImg" src="media/logo-riku-forest.webp" alt="모여봐요 리쿠의 숲 로고" width="2048" height="1152" decoding="async">
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="mini-btn" id="qualityToggle" type="button" aria-pressed="false" title="영상 화질 바꾸기 (라이트 640×360 ↔ 고화질 960×540)">화질: 라이트 640</button>
+      <button class="mini-btn" id="logoToggle" type="button" title="로고 바꾸기 (리쿠의 숲 → 도아의 숲 → 숨기기)">로고: 리쿠의 숲</button>
+      <button class="mini-btn" id="overlayToggle" type="button" aria-pressed="false" title="오버레이를 숨기고 영상만 보기">영상만</button>
+    </div>
+  </header>
+
+  <!-- ───────────── 게임 화면 (16:9 고정 비율) ───────────── -->
+  <section class="stage-wrap" aria-label="게임 화면">
+    <div class="stage" id="stage" data-scene="resident-center" data-tab="main">
+      <!-- 배경 영상: 항상 딱 1개의 <video>만 사용 (장면이 바뀔 때 src 교체) -->
+      <video id="bgVideo" class="bg-video" muted loop playsinline autoplay preload="auto"
+             disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback"
+             aria-label="배경 모션 영상"></video>
+
+      <!-- 영상 위 오버레이 (캐릭터를 가리지 않는 위치로 장면별 배치) -->
+      <div class="chrome" id="chrome">
+        <div class="dday-group">
+          <div class="badge badge-dday"><i class="dot" aria-hidden="true"></i><span id="ddayNum">D-11</span><span class="dday-label" id="ddayLabel">새해</span></div>
+          <div class="badge badge-count" id="countBadge">11일 전</div>
+        </div>
+
+        <div class="clock">
+          <span class="clock-am" id="clockAm">AM</span><span class="clock-time" id="clockTime">9:30</span>
+          <span class="clock-date" id="clockDate">12월 21일 (월)</span>
+        </div>
+
+        <button class="bubble" id="bubble" type="button" data-variant="wide" aria-label="말풍선 — 탭하면 다음 대사">
+          <span class="nametag" id="nameTag" data-speaker="riku">리쿠</span>
+          <span class="bubble-text" id="bubbleText" aria-live="polite"></span>
+          <span class="bubble-next" aria-hidden="true">▾</span>
+        </button>
+      </div>
+
+      <!-- 홈 탭: 캐릭터·우체통 탭 영역 (집 앞 장면에서만 활성) -->
+      <button class="hotspot hotspot-mailbox" id="hsMailbox" type="button" hidden aria-label="우체통 — 집 게시판 보기"></button>
+      <button class="hotspot hotspot-resident" id="hsResident" type="button" hidden aria-label="리쿠 — 집 내부 보기"></button>
+
+      <!-- 화면 위 작은 전환 버튼 -->
+      <div class="stage-chips" id="stageChips">
+        <div class="seg" id="stageMainSeg" role="group" aria-label="주민센터 영상 전환">
+          <button type="button" data-main-scene="resident-center">아침 방송</button>
+          <button type="button" data-main-scene="resident-center-briefing">브리핑</button>
+        </div>
+        <button type="button" class="chip-btn" id="homeBackBtn" hidden>← 집 앞</button>
+      </div>
+
+      <div class="burst-layer" id="burstLayer" aria-hidden="true"></div>
+      <button class="tap-play" id="tapPlay" type="button" hidden>▶ 탭해서 재생</button>
+    </div>
+  </section>
+
+  <!-- ───────────── 4탭 메뉴 ───────────── -->
+  <nav class="tabs" role="tablist" aria-label="메뉴">
+    <button class="tab is-active" role="tab" aria-selected="true" data-tab="main" id="tab-main"><span class="tab-title">메인</span><span class="tab-sub">주민센터</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="home" id="tab-home"><span class="tab-title">홈</span><span class="tab-sub">집</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="exercise" id="tab-exercise"><span class="tab-title">운동</span><span class="tab-sub">운동</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="study" id="tab-study"><span class="tab-title">공부</span><span class="tab-sub">대화</span></button>
+  </nav>
+
+  <!-- ───────────── 탭별 상세 영역 ───────────── -->
+  <main class="panels">
+
+    <!-- 메인 (주민센터) -->
+    <section class="panel" data-panel="main" role="tabpanel" aria-labelledby="tab-main">
+      <div class="action-row">
+        <button id="ddayManageBtn" class="btn btn-soft" type="button">디데이 · 카운트다운 관리</button>
+        <button id="mainAddBtn" class="btn btn-primary" type="button">＋ 일정 / 할 일 추가</button>
+      </div>
+      <div class="scene-row">
+        <span class="scene-row-label">주민센터 영상</span>
+        <div class="seg seg-wide" role="group" aria-label="아침 방송 / 브리핑 전환">
+          <button type="button" data-main-scene="resident-center">아침 방송</button>
+          <button type="button" data-main-scene="resident-center-briefing">브리핑</button>
+        </div>
+      </div>
+      <div class="acc-host" data-acc-host="main"></div>
+    </section>
+
+    <!-- 홈 (집) -->
+    <section class="panel" data-panel="home" role="tabpanel" aria-labelledby="tab-home" hidden>
+      <div class="scene-row">
+        <span class="scene-row-label">홈 장면 테스트</span>
+      </div>
+      <div class="scene-switch" role="group" aria-label="홈 장면 바꾸기">
+        <button type="button" data-scene-btn="house">집 앞</button>
+        <button type="button" data-scene-btn="house-board">집 게시판</button>
+        <button type="button" data-scene-btn="house-enter-exit">집 내부</button>
+        <button type="button" data-scene-btn="wardrobe">옷장</button>
+        <button type="button" data-scene-btn="complete">완료 축하</button>
+      </div>
+      <p class="hint">집 앞 화면에서 <b>우체통</b>을 탭하면 집 게시판, <b>리쿠</b>를 탭하면 집 내부로 이동해요. 남은 할 일이 0개가 되면 완료 축하 영상이 재생돼요!</p>
+      <div class="acc-host" data-acc-host="home"></div>
+    </section>
+
+    <!-- 운동 -->
+    <section class="panel" data-panel="exercise" role="tabpanel" aria-labelledby="tab-exercise" hidden>
+      <div class="card exercise-card">
+        <div class="ex-head">
+          <p class="ex-q" id="exQuestion">오늘 운동 끝나셨나요?</p>
+          <button id="exYes" class="btn btn-primary btn-yes" type="button">예!</button>
+        </div>
+        <p class="ex-status" id="exStatus">아직 오늘 운동 기록이 없어요.</p>
+      </div>
+      <form class="card ex-form" id="exForm" novalidate>
+        <label class="ex-form-label" for="exMinutes">오늘 운동한 시간 기록하기</label>
+        <div class="ex-form-row">
+          <input id="exMinutes" name="minutes" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="300" step="1" placeholder="30" aria-label="오늘 운동 시간(분)">
+          <span class="ex-unit">분</span>
+          <button type="submit" class="btn btn-primary">기록 저장</button>
+        </div>
+        <p class="form-err" id="exErr" hidden></p>
+      </form>
+    </section>
+
+    <!-- 공부 (대화) -->
+    <section class="panel" data-panel="study" role="tabpanel" aria-labelledby="tab-study" hidden>
+      <div class="card study-card">
+        <div class="kuri-row">
+          <span class="kuri-badge" aria-hidden="true">쿠리</span>
+          <p>오늘은 얼마나 똑똑해졌엉?</p>
+        </div>
+        <ul class="checklist" id="studyList"></ul>
+        <div class="study-progress-row">
+          <span class="study-progress" id="studyProgress">0 / 4 완료</span>
+          <button type="button" class="link-btn" id="studyResetBtn">오늘 공부 체크 초기화</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>이 페이지는 <b>영상 재생 테스트용</b>이라 데모 데이터만 들어 있어요. 바꾼 내용은 이 기기에만 저장(localStorage)돼요.</p>
+    <p class="foot-sync">Google Calendar · Google Tasks 실시간 동기화는 다음 단계에서 연결돼요 (코드의 <code>GoogleSync</code> 훅).</p>
+    <button type="button" class="link-btn" id="resetDemo">데모 데이터 처음으로 되돌리기</button>
+  </footer>
+</div>
+
+<!-- ───────────── 다이얼로그: 디데이 관리 ───────────── -->
+<dialog id="ddayDialog" class="dlg" aria-labelledby="ddayDlgTitle">
+  <form id="ddayForm" novalidate>
+    <h2 id="ddayDlgTitle">디데이 · 카운트다운 관리</h2>
+    <label class="field">
+      <span>디데이 이름</span>
+      <input id="dTitle" type="text" maxlength="20" placeholder="예: 새해">
+    </label>
+    <label class="field">
+      <span>목표 날짜</span>
+      <input id="dDate" type="date" required>
+    </label>
+    <p class="dlg-note">오늘 날짜와 비교해서 <b>D-Day 배지</b>와 그 아래 <b>카운트다운 배지</b>(며칠 전)를 자동으로 계산해요.</p>
+    <p class="form-err" id="dErr" hidden></p>
+    <div class="dlg-btns">
+      <button type="button" class="btn btn-soft" id="dCancel">취소</button>
+      <button type="submit" class="btn btn-primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ───────────── 다이얼로그: 일정/할 일 추가·수정 ───────────── -->
+<dialog id="itemDialog" class="dlg" aria-labelledby="itemDlgTitle">
+  <form id="itemForm" novalidate>
+    <h2 id="itemDlgTitle">일정 추가</h2>
+    <label class="field" id="fKindWrap">
+      <span>구분</span>
+      <select id="fKind">
+        <option value="today">오늘의 일정</option>
+        <option value="todo">오늘의 할 일</option>
+        <option value="week">이번 주 일정</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>제목</span>
+      <input id="fTitle" type="text" maxlength="60" required placeholder="예: 저녁 산책하기">
+    </label>
+    <div class="field event-only" id="fDateWrap">
+      <span>날짜</span>
+      <input id="fDate" type="date">
+    </div>
+    <div class="field event-only" id="fTimeWrap">
+      <label class="check-line"><input id="fAllDay" type="checkbox"><span>종일</span></label>
+      <div class="field-row">
+        <label class="field"><span>시작</span><input id="fStart" type="time"></label>
+        <label class="field"><span>끝 (선택)</span><input id="fEnd" type="time"></label>
+      </div>
+      <label class="field"><span>메모 (선택)</span><input id="fMemo" type="text" maxlength="120" placeholder="예: 우산 챙기기"></label>
+    </div>
+    <p class="form-err" id="fErr" hidden></p>
+    <div class="dlg-btns">
+      <button type="button" class="btn btn-soft" id="itemCancel">취소</button>
+      <button type="submit" class="btn btn-primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
 </body>
 </html>
