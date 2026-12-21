@@ -37,8 +37,10 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
    · 한 번 보면 sessionStorage(riku-opening-seen=1)로 기억해 같은 세션 재방문에서는 건너뛴다.
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
-const OPENING_SRC = 'media/opening/opening-basic.mp4?v=3a3561a2';
-const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=3a3561a2';
+/* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
+const ASSET_VER = 'c8a1f3d2';
+const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
+const OPENING_POSTER = `media/opening/opening-poster.jpg?v=${ASSET_VER}`;
 const OPENING_KEY = 'riku-opening-seen';
 const OPENING_CROSS_SEC = 0.62;    // 영상 끝나기 이만큼 전에 아래 통합 아침 방송(01u)을 시작하고 오프닝을 fade-out(크로스페이드)
 const OPENING_FADE_MS = 420;       // 자연 전환 fade-out (styles.css .opening transition 0.42s 와 맞춤)
@@ -70,9 +72,16 @@ const MENU_DEFAULT_LABELS = ['오늘의 일정', '오늘의 할 일', '이번 �
 const CLIPS = {
   '01': { file: '01_resident-center_broadcast-start.mp4' },
   '02': { file: '02_resident-center_broadcast-talk.mp4' },
-  /* 01u — 통합 아침 방송: 말하기(0~17.65s) → 박수(17.65~22.30s) → 메뉴 등장(22.30~25.29s)을
-     한 파일로 이어 붙여, 방송 중 <video src> 교체·깜빡임 없이 재생한다. */
-  '01u': { file: '01_broadcast-unified.mp4' },
+  /* 01u — 통합 아침 방송(기본 복 바지, 1280×720 · 24fps · 30.00s):
+     말하기·리액션(0~18.50s) → 박수(18.50~21.50s) → 손 내리고 일어나 메뉴 쪽으로 이동(21.50~25.50s)
+     → 책상 오른쪽에서 메뉴를 가리킴(25.50~30.00s). 26.85s 부터의 포인팅 자세는 고민 루프 03t 첫 프레임과 같다.
+     방송 중에는 <video src> 교체 없이 재생하고, 26.85s 에 03t(고민 루프)로 넘기며 브리핑 메뉴를 연다.
+     ?v= 는 같은 파일명으로 내용이 바뀐 영상의 캐시 버스터다. */
+  '01u': { file: '01_broadcast-unified.mp4', v: ASSET_VER },
+  /* 03t — 브리핑 메뉴 배경 · 고민(생각) 루프: 4.00s · 1280×720 · 24fps · 무음 · 이음새 없는 루프.
+     loop:true 로 반복 재생하며, 첫 프레임이 01u 의 26.85s 자세와 이어진다. */
+  '03t': { file: '03_briefing_menu-thinking-loop.mp4', v: ASSET_VER, poster: `media/03_briefing_menu-thinking-loop-poster.jpg?v=${ASSET_VER}` },
+  /* 03 — 예전 메뉴 등장 클립(지금은 01u 에 포함 + 메뉴 배경은 03t). 파일은 남겨 둔다. */
   '03': { file: '03_briefing_menu-appear.mp4' },
   '04': { file: '04_briefing_check-clap.mp4' },
   '05': { file: '05_briefing_panel-open.mp4' },
@@ -629,17 +638,21 @@ const STUDY_KURI_LINES = [
   '인간은 계속 성장할 수 있는 게 아름답네',
   '인간은 불편한데 재밌네',
 ];
-/* 통합 아침 방송(01u) 구간 경계(초) — 2026-12-21 도아 님 지시:
-   "여기서부터 말한 순서랑 영상 싱크 맞춰야돼 말풍선 가만히 냅둬도 자동으로 넘어가게" */
+/* 통합 아침 방송(01u) 구간 경계(초) — 2026-12-22 새 30초 영상(기본 복 바지) 실측 타임라인:
+   · 0.00~18.50s 말하기(0~4s 꽃·음표 리액션, 4~18.5s 말하기)
+   · 18.50~21.50s 박수
+   · 21.50~25.50s 손 내리고 일어서 오른쪽으로 이동(약 24.25s 일어섬)
+   · 25.50~30.00s 책상 오른쪽에 서서 메뉴 쪽을 가리킴 — 26.85s 부터는 고민 루프 03t 첫 프레임과 같은 자세
+   브리핑 메뉴는 26.85s 에 03t(4초 고민 루프)로 넘기며 연다 — ④줄 마무리 멘트가 화면에 약 8.35초 머문다. */
 const BROADCAST_UNIFIED_FILE = '01_broadcast-unified.mp4';
-const BROADCAST_LINE_2_AT = 5.80;   // 말하기 ① 인사 → ② 일정 안내
-const BROADCAST_LINE_3_AT = 11.70;  // 말하기 ② 일정 → ③ 할 일
-const BROADCAST_CLAP_AT = 17.65;    // 말하기 끝 → 박수 시작(④ 마무리)
-const BROADCAST_MENU_AT = 22.30;    // 박수 끝 → 메뉴 등장(03 구간) 시작
-const BROADCAST_END_AT = 25.29;     // 01u 전체 길이(초) — 영상 duration 을 우선 사용
+const BROADCAST_LINE_2_AT = 6.00;   // 말하기 ① 인사 → ② 일정 안내
+const BROADCAST_LINE_3_AT = 12.20;  // 말하기 ② 일정 → ③ 할 일
+const BROADCAST_CLAP_AT = 18.50;    // 말하기 끝 → 박수 시작(④ 마무리)
+const BROADCAST_MENU_AT = 26.85;    // 01u → 고민 루프(03t)로 넘기고 브리핑 메뉴를 여는 영상 시각
+const BROADCAST_END_AT = 30.00;     // 01u 전체 길이(초) — 영상 duration 을 우선 사용
 /* 영상이 흐르지 않을 때(자동재생 차단 등) 각 줄이 넘어가는 시각 — 체인 시작 기준 누적(ms).
-   ①→② 5.80s · ②→③ 11.70s · ③→④ 17.65s · ④→메뉴 25.29s */
-const BROADCAST_LINE_END_MS = [5800, 11700, 17650, 25290];
+   ①→② 6.00s · ②→③ 12.20s · ③→④ 18.50s · ④→메뉴 26.85s */
+const BROADCAST_LINE_END_MS = [6000, 12200, 18500, 26850];
 const BROADCAST_SYNC_MARGIN_MS = 150;    // 영상 시각 기준 타이머가 경계 직후에 오도록 하는 여유
 const BROADCAST_FALLBACK_MIN_MS = 250;   // 예비 타이머 최소 간격
 function pickOne(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -657,7 +670,7 @@ function getBroadcastLines() {
       text: closing,
       autoMs: 0,
       onEnter: () => {
-        // ④번 줄이 뜰 때 같은 <video> 안에서 박수 구간(17.65s)으로 이동한다 — src 교체 없음(깜빡임 없음)
+        // ④번 줄이 뜰 때 같은 <video> 안에서 박수 구간(18.50s)으로 이동한다 — src 교체 없음(깜빡임 없음)
         if (ui.tab === 'main' && ui.mainPhase === 'broadcast' && currentClip && currentClip.file === BROADCAST_UNIFIED_FILE
             && !video.ended && video.currentTime < BROADCAST_CLAP_AT) {
           // 서버가 Range 요청을 지원해 원하는 위치로 탐색(seekable)할 수 있을 때만 이동한다.
@@ -1020,9 +1033,11 @@ function setVideo(clip, nativeLoop) {
   // 영상은 원래 클린 클립(media/*.mp4) 그대로 — v3로 새로 그린 장면은 쓰지 않는다
   currentClip = clip;
   currentClipNativeLoop = !!nativeLoop;
-  const src = `media/${outfitSceneFile(clip)}`;     // 옷별 장면 세트가 있으면 media/NN_…_<옷이름>.mp4
+  const src = `media/${outfitSceneFile(clip)}${clip.v ? `?v=${clip.v}` : ''}`;     // 옷별 장면 세트가 있으면 media/NN_…_<옷이름>.mp4, 바뀐 영상은 ?v= 캐시 버스터
   currentClipKey = clip.file.replace(/\.mp4$/, '');
   try { video.classList.remove('is-idol-bounce'); } catch (err) { /* noop */ }
+  // 고민 루프(03t)는 첫 프레임과 같은 포스터를 붙여, src 교체 중 잠깐의 빈 화면(로딩)도 같은 그림으로 덮는다
+  if (clip.poster) video.setAttribute('poster', clip.poster); else video.removeAttribute('poster');
   if (currentSrc === src) {
     video.loop = !!nativeLoop;
     try { video.currentTime = clip.startAt || 0; } catch (err) { /* noop */ }
@@ -1220,7 +1235,7 @@ function setTab(tab) {
 /* ───────── 메인 탭 ───────── */
 
 function startBroadcastChain() {
-  // ① 좋은 아침 → ② 일정 안내 → ③ 남은 할 일 N개 → ④ 마무리(박수 구간) → 01u 끝나면 브리핑 메뉴
+  // ① 좋은 아침 → ② 일정 안내 → ③ 남은 할 일 N개 → ④ 마무리(박수 구간) → 26.85s 에 고민 루프+브리핑 메뉴
   // 말풍선을 가만히 둬도 01u 영상 박자에 맞춰 자동으로 넘어간다(탭하면 이전처럼 즉시 넘어감).
   stopBroadcastSync();
   showBubble(getBroadcastLines(), { sticky: false, onEnd: openBriefingMenu });
@@ -1228,9 +1243,10 @@ function startBroadcastChain() {
 }
 
 /* ── 아침 방송 자동 넘김 · 영상 싱크(01u) ──
-   · 말하기(0~17.65s): ① 인사 0s~ → ② 일정 5.80s~ → ③ 할 일 11.70s~ (각 ~5.9초)
-   · ④ 마무리 줄은 박수 시작(17.65s)에 뜨고, 01u 가 끝나면(25.29s) 저절로 openBriefingMenu() → 브리핑 메뉴
-     (22.30~25.29s 구간에 영상 속 03 메뉴 등장이 이미 들어 있어 <video src> 교체 없이 자연스럽게 이어진다)
+   · 말하기·리액션(0~18.50s): ① 인사 0s~ → ② 일정 6.00s~ → ③ 할 일 12.20s~ → ④ 마무리 18.50s~(박수 시작)
+   · ④줄은 박수 시작(18.50s)에 뜨고, 26.85s(일어나 메뉴 쪽을 가리키는 자세)에 저절로 openBriefingMenu()
+     → 배경이 4초 고민 루프(03t, loop)로 이어지며 브리핑 메뉴가 열린다
+     (26.85s 의 포인팅 자세가 루프 첫 프레임과 같아 자세가 튀지 않는다 — ④줄 표시 약 8.35초).
    · 평소에는 bgVideo.currentTime 을 기준으로 넘긴다(rAF + timeupdate 이벤트로 감시).
      영상이 흐르지 않을 때(자동재생 차단 등)는 체인 시작 시각 기준 예비 타이머가 넘긴다.
    · 말풍선을 탭하면 타이핑 완성·다음 줄·메뉴 열기로 즉시 동작하고, 초록 건너뛰기는 openBriefingMenu().
@@ -1249,13 +1265,12 @@ function broadcastTargetLine(t) {
   return 0;
 }
 
-/* idx 줄이 끝나고 다음 줄(마지막 줄이면 메뉴)로 넘어갈 영상 시각(초) */
+/* idx 줄이 끝나고 다음 줄(마지막 줄이면 고민 루프 + 메뉴)로 넘어갈 영상 시각(초) */
 function broadcastNextBoundary(idx) {
   if (idx <= 0) return BROADCAST_LINE_2_AT;
   if (idx === 1) return BROADCAST_LINE_3_AT;
   if (idx === 2) return BROADCAST_CLAP_AT;
-  const d = video && isFinite(video.duration) && video.duration > 0 ? video.duration : BROADCAST_END_AT;
-  return Math.max(d, BROADCAST_CLAP_AT + 0.1);
+  return Math.min(BROADCAST_MENU_AT, (video && isFinite(video.duration) && video.duration > 0) ? video.duration : BROADCAST_END_AT);
 }
 
 function broadcastVideoPlayingUnified() {
@@ -1322,7 +1337,7 @@ function broadcastAdvance() {
   nextLine();
 }
 
-/* 01u 가 끝났을 때 — <video src> 교체 없이 바로(ended) 브리핑 메뉴가 열린다 */
+/* 방송이 메뉴로 넘어갈 시각(26.85s)이거나 01u 가 끝났을 때(ended) — 03t 고민 루프로 넘기며 브리핑 메뉴가 열린다 */
 function broadcastFinishToMenu() {
   if (!broadcastSync.active) return;
   stopBroadcastSync();
@@ -1342,19 +1357,22 @@ function broadcastSyncTick() {
   if (!currentClip || currentClip.file !== BROADCAST_UNIFIED_FILE || !video) return;
   if (video.ended) { broadcastFinishToMenu(); return; }
   if (video.paused) return;                       // 멈춰 있으면 예비 타이머가 넘긴다
-  const target = broadcastTargetLine(video.currentTime);
-  if (target <= bub.idx) return;
-  // 영상 시각이 경계를 넘었으면 그 줄로 맞춘다(한 번에 여러 줄을 건너뛰는 경우도 처리)
-  let guard = 0;
-  while (bub.idx < target && bub.idx < bub.lines.length - 1 && guard++ < 5) {
-    if (bub.typing) finishTyping();
-    nextLine();
+  const t = video.currentTime;
+  const target = broadcastTargetLine(t);
+  if (target > bub.idx) {
+    // 영상 시각이 경계를 넘었으면 그 줄로 맞춘다(한 번에 여러 줄을 건너뛰는 경우도 처리)
+    let guard = 0;
+    while (bub.idx < target && bub.idx < bub.lines.length - 1 && guard++ < 5) {
+      if (bub.typing) finishTyping();
+      nextLine();
+    }
   }
+  if (t >= BROADCAST_MENU_AT) broadcastFinishToMenu();   // 26.85s — 고민 루프(03t)로 넘기며 브리핑 메뉴 열기
 }
 
-/* 메인 주민센터 아침 방송: 통합 클립(01u: 말하기→박수→메뉴 등장)을 한 번 재생(loop 없음).
-   끝나면 마지막 프레임(메뉴 등장 자세)에서 그대로 멈춰 대기한다 — 방송 중 <video src> 교체 없음.
-   말풍선 ④줄을 탭하거나 초록 건너뛰기 버튼을 누르면 openBriefingMenu(). */
+/* 메인 주민센터 아침 방송: 통합 클립(01u: 말하기→박수→일어나 포인팅)을 한 번 재생(loop 없음).
+   26.85s 에 03t 고민 루프로 넘어가며 브리핑 메뉴가 열린다 — 방송 중 <video src> 교체 없음.
+   말풍선 ④줄을 탭하거나 초록 건너뛰기 버튼을 누르면 곧바로 openBriefingMenu(). */
 function playMainBroadcastOnce() {
   player.play(['01u'], { loop: false });
 }
@@ -1380,7 +1398,29 @@ function goBroadcast() {
   startBroadcastChain();
 }
 
-/* 방송 말풍선 마지막 줄 또는 초록 건너뛰기 버튼 → 03 메뉴 등장 + 브리핑 메뉴 (별도 드롭다운 없음) */
+/* 방송 말풍선 마지막 줄 · 초록 건너뛰기 버튼 · 방송 끝 구간(26.85s) → 고민 루프(03t) + 브리핑 메뉴 (별도 드롭다운 없음)
+   · 배경은 4초 고민 루프(03t)를 loop:true 로 반복 재생한다. 자동 전환일 때는 01u 의 26.85s 포인팅 자세가
+     루프 첫 프레임과 이어지고, 건너뛰기·말풍선 탭으로 바로 열 때도 같은 루프가 바로 돈다.
+   · 메뉴는 루프의 첫 프레임이 준비되면(loadeddata/playing) 보여 주고, 로드가 늦어도 1.5초 뒤에는 보여 준다. */
+let menuRevealTimer = 0;
+let menuRevealCleanup = null;
+function revealMenuWhenLoopReady(revealMenu) {
+  if (menuRevealTimer) { clearTimeout(menuRevealTimer); menuRevealTimer = 0; }
+  if (menuRevealCleanup) { menuRevealCleanup(); menuRevealCleanup = null; }
+  let done = false;
+  const fire = () => {
+    if (done) return;
+    done = true;
+    if (menuRevealTimer) { clearTimeout(menuRevealTimer); menuRevealTimer = 0; }
+    if (menuRevealCleanup) { menuRevealCleanup(); menuRevealCleanup = null; }
+    revealMenu();
+  };
+  const evs = ['loadeddata', 'playing'];
+  evs.forEach((e) => video.addEventListener(e, fire));
+  menuRevealCleanup = () => evs.forEach((e) => video.removeEventListener(e, fire));
+  menuRevealTimer = setTimeout(fire, 1500);
+}
+
 function openBriefingMenu() {
   if (ui.tab !== 'main' || ui.mainPhase !== 'broadcast') return;
   hideBubble();
@@ -1392,27 +1432,8 @@ function openBriefingMenu() {
     ui.menuVisible = true;
     applyOverlays();
   };
-  // 통합 아침 방송(01u)이 이미 메뉴 등장 구간(22.30s~)까지 와 있으면 <video src>를 바꾸지 않고
-  // 그 클립의 끝(마지막 프레임 정지)까지 기다렸다가 메뉴를 보여 준다(교체·깜빡임 없음).
-  if (currentClip && currentClip.file === BROADCAST_UNIFIED_FILE && (video.ended || video.currentTime >= BROADCAST_MENU_AT)) {
-    if (video.ended) { revealMenu(); return; }
-    let done = false;
-    let timer = 0;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      video.removeEventListener('ended', finish);
-      revealMenu();
-    };
-    timer = setTimeout(finish, Math.max(0, (video.duration - video.currentTime) * 1000) + 400);
-    video.addEventListener('ended', finish);
-    return;
-  }
-  player.play(['03'], {
-    loop: false,                        // 마지막 프레임(메뉴를 가리키는 자세)에서 멈춰 메뉴를 보여줌
-    onEnd: revealMenu,
-  });
+  revealMenuWhenLoopReady(revealMenu);
+  player.play(['03t'], { loop: true });        // 4초 고민 루프를 끊김 없이 반복 재생
 }
 
 /* 메뉴 항목 탭 → 05 클립 직행 → 바로 브리핑 게시판 (”잠깐만~” 말풍선 없음) */
@@ -2158,7 +2179,7 @@ function playTodoClap() {
     return;
   }
   if (ui.tab === 'main') {
-    if (ui.mainPhase === 'menu') player.play(['04', '03'], { loop: false });
+    if (ui.mainPhase === 'menu') player.play(['04', '03t'], { loop: true });   // 박수 04 뒤 다시 고민 루프(03t) 반복
     else player.play(['04', '01u'], { loop: false });
   } else if (ui.tab === 'home' && ui.homePhase === 'house') {
     player.play(['04', '06'], { loop: true });

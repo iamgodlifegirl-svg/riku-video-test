@@ -206,3 +206,18 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - 참고: 이 앱에는 `+ 공부 추가` 버튼과 `.ex-history`(운동 기록 목록) 요소가 원래 없어 해당 스타일은 추가하지 않았다(새 기능은 만들지 않음).
 - 바뀐 파일: `styles.css`, `index.html`(힌트 `.hl` 3곳·캐시 버스터 `3a3561a2`), `app.js`(캐시 버스터 `3a3561a2` — `OPENING_SRC`·`OPENING_POSTER`), `README.md`, `work/riku-forest-web-shots3/test-runner-playwright.py`(운동 완료 체크박스 검사를 나뭇잎 스타일로 갱신).
 - 테스트: `test-runner-playwright.py` 123/123 · `verify_final.py` 30/30 · `verify_gakuran.py` 25/25 · `verify_hook.py` 7/7 · `opening_smoke.py` 24/24 · `broadcast_verify.py` 30/30 모두 PASS. 390×844 dpr2 스크린샷 `work/ui-tabs-verify/shots/final/`.
+
+## 2026-12-22 추가 13 — 30초 아침 방송(기본 복 바지) · 4초 고민 루프(03t) (도아 님 지시)
+- **통합 아침 방송 `01u` 교체**: `media/01_broadcast-unified.mp4` 를 새 30.00초 영상(`attachments/2026-12-22/morning-broadcast-30s-briefing-pants-integrated-6927434d90324e7ba736d8e28109fbf6.mp4`, 1280×720 · 24fps · H.264 + AAC, MD5 `e1ca4caa7772232e6ae504f097381f27`)으로 교체했다. 화면은 그대로 `<video muted playsinline autoplay>` 라서 음성 트랙이 있어도 자동재생이 막히지 않는다(앱은 소리를 내지 않음).
+  - 실측 타임라인: 말하기·리액션 `0~18.50s`(0~4s 꽃·음표 리액션) → 박수 `18.50~21.50s` → 손 내리고 일어나 이동 `21.50~25.50s`(약 24.25s 일어섬) → 책상 오른쪽에서 메뉴를 가리킴 `25.50~30.00s`.
+  - 말풍선 자동 넘김 경계: ① 인사 `0.00s` → ② 오늘의 일정 `6.00s` → ③ 오늘의 할 일 `12.20s` → ④ 박수 마무리 `18.50s` → 브리핑 메뉴 `26.85s`. 예비 타이머(영상이 흐를 때 멈춘 경우)도 `[6000, 12200, 18500, 26850]ms`.
+  - ④줄이 뜰 때 같은 `<video>` 안에서 박수 구간 `18.50s` 로 이동(seekable일 때만) — 이전과 동일.
+- **고민 루프 `03t` 신규**: `media/03_briefing_menu-thinking-loop.mp4`(4.00s · 1280×720 · 24fps · 무음 · 이음새 없는 루프, MD5 `fca00ec5b71fc12812f2e2e971c2cf83`). 브리핑 메뉴 배경·대기 영상으로 `loop:true` 로 계속 반복 재생한다. 첫 프레임이 01u 의 `26.85s` 포인팅 자세와 같아 그 시점에 `<video src>` 를 03t 로 바꾸면 자세가 튀지 않는다. 교체 중 빈 화면을 덮도록 첫 프레임 JPEG 포스터(`media/03_briefing_menu-thinking-loop-poster.jpg`)를 붙인다.
+  - 자동: 01u 가 `26.85s` 에 들어오면(또는 `ended`) `openBriefingMenu()` → 03t 루프로 넘기고 브리핑 메뉴를 연다(루프 첫 프레임이 준비되면 표시, 최대 1.5초 뒤 표시).
+  - 건너뛰기 `>>`·말풍선 ④줄 탭: 곧바로 03t 루프 + 브리핑 메뉴(예전 `03_briefing_menu-appear.mp4` 재생은 끊음, 파일은 남겨 둠).
+  - 메뉴 화면에서 항목 체크 → `04` 박수 뒤 다시 `03t` 루프 반복(`player.play(['04','03t'], {loop:true})`).
+  - `03_briefing_menu-thinking-loop-poster.jpg` 외 `media/` 의 다른 클립은 그대로다.
+- **캐시 버스터 `c8a1f3d2`**: `index.html` 의 `styles.css?v=`·`app.js?v=`, `app.js` 의 `ASSET_VER`(OPENING_SRC·OPENING_POSTER·01u·03t URL 의 `?v=`). 같은 파일명으로 내용이 바뀐 01u 는 `media/01_broadcast-unified.mp4?v=c8a1f3d2` 로 요청해 iOS Safari 가 이전 영상을 캐시에서 쓰지 않게 했다.
+- 바뀐 파일: `app.js`, `index.html`, `media/01_broadcast-unified.mp4`, `media/03_briefing_menu-thinking-loop.mp4`(신규), `media/03_briefing_menu-thinking-loop-poster.jpg`(신규), `README.md`.
+- 테스트(로컬): `broadcast_verify.py` 34/34 · `test-runner-playwright.py` 123/123 · `opening_smoke.py` 24/24 · `bubble_fit_check.py` 12/12 · `verify_final.py` 30/30 · `verify_gakuran.py` 25/25 · `verify_hook.py` 7/7 모두 PASS. (`test-runner-playwright.py` 의 디데이·이월 검사는 2026-12-21 하드코딩을 실행일 기준 날짜 계산으로 바꿔 12-22 이후에도 통과한다.)
+- 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.
