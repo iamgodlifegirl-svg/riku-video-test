@@ -106,7 +106,8 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 
 ## 2026-12-21 추가 — 가쿠란 옷장·드레스룸 개편 (요약)
 - **메인 홈 화면은 기존 clean 클립 그대로다.** 옷(기본 복·민트 후드·가쿠란) 갈아입기는 드레스룸 미리보기(`media/v2char/`)에서만 반영되며, 메인 홈 옷 반영은 v3 합성 구조 복원이 필요해 보류했다.
-- 드레스룸: 상의/하의/모자/신발 탭 바 제거, 옷 칸 = 옷 한 벌 3D 썸네일(`media/dressroom/{basic,mint,gakuran}.png`, 176×176 투명 PNG). 아이콘을 누르면 바로 19(빙글) → 20(완료) 재생, 옷이 늘면 그리드만 세로 스크롤.
+- 드레스룸: 상의/하의/모자/신발 탭 바 제거, 옷 칸 = 옷 한 벌 3D 썸네일(`media/dressroom/{basic,mint,gakuran}.png`, 176×176 투명 PNG). 옷이 늘면 그리드만 세로 스크롤.
+- **2026-12-21 도아 님 지시 반영 — 회전 연출 제거**: 옷 카드를 누르면 19(빙글)·20(완료 포즈)·미세 바운스 없이 그 옷의 idle 클립(`media/v2char/{basic,mint,gakuran}-idle.mp4`)으로 바로 바뀌어 정면으로 서 있다. 19/20 클립 파일은 남겨 두고 드레스룸 전환 참조만 끊었다(20은 민트 옷장 배경 `previewClip()`에만 사용).
 - 대기 화면은 실제 idle 클립(`media/v2char/{basic,mint,gakuran}-idle.mp4` = `10_house-interior_idle` 레이어를 v2 프레이밍으로 맞춤)을 루프 재생. 가쿠란 19·20은 `riku-gakuran` 세트에서 v2 프레이밍으로 맞춰 넣음.
 - 오프닝 레이어(`work/opening-layers/.../characters/riku-gakuran/opening_char.mp4`)는 추가만 해 두었고 앱 오프닝 흐름에는 미연결.
 
