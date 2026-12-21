@@ -844,6 +844,7 @@ function chromaLoop(ts) {
 function setVideo(clip, nativeLoop) {
   // 영상은 원래 클린 클립(media/*.mp4) 그대로 — v3로 새로 그린 장면은 쓰지 않는다
   const src = `media/${clip.file}`;
+  currentClipKey = clip.file.replace(/\.mp4$/, '');
   try { video.classList.remove('is-idol-bounce'); } catch (err) { /* noop */ }
   if (currentSrc === src) {
     video.loop = !!nativeLoop;
@@ -953,20 +954,28 @@ function renderMailBadge() {
 /* 검은 원(아이리스) 닫힘(0.22s) → 가운데 동작(fn) → 열림(0.26s). 탭 전환·집 입장/퇴장 공통 */
 function runWithIris(fn) {
   if (ui.irisBusy) return;
-  if (!irisEl || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { fn(); return; }
+  if (!irisEl || !irisEl.animate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { fn(); return; }
   ui.irisBusy = true;
   irisEl.hidden = false;
   irisEl.style.transition = 'none';
-  irisEl.style.transform = 'translate(-50%, -50%) scale(1.6)';
-  void irisEl.offsetWidth;
-  irisEl.style.transition = 'transform 0.22s ease-in';
-  irisEl.style.transform = 'translate(-50%, -50%) scale(0)';
-  setTimeout(() => {
+  // 원본 녹화(work/iris-src/orig-iris.mp4)처럼 가운데 원으로 빠르게 닫힘(0.19s) → 장면 전환 → 원으로 열림(0.21s), 총 0.4s (transform만 사용)
+  const close = irisEl.animate([
+    { transform: 'translate(-50%, -50%) scale(1.6)' },
+    { transform: 'translate(-50%, -50%) scale(0)' },
+  ], { duration: 190, easing: 'cubic-bezier(0.45, 0, 0.85, 1)', fill: 'forwards' });
+  close.onfinish = () => {
     fn();
-    irisEl.style.transition = 'transform 0.26s ease-out';
-    irisEl.style.transform = 'translate(-50%, -50%) scale(1.6)';
-    setTimeout(() => { irisEl.hidden = true; ui.irisBusy = false; }, 280);
-  }, 230);
+    const open = irisEl.animate([
+      { transform: 'translate(-50%, -50%) scale(0)' },
+      { transform: 'translate(-50%, -50%) scale(1.6)' },
+    ], { duration: 210, easing: 'cubic-bezier(0.15, 0, 0.35, 1)', fill: 'forwards' });
+    open.onfinish = () => {
+      try { close.cancel(); open.cancel(); } catch (err) { /* noop */ }
+      irisEl.style.transform = 'translate(-50%, -50%) scale(1.6)';
+      irisEl.hidden = true;
+      ui.irisBusy = false;
+    };
+  };
 }
 
 function setTab(tab) {
@@ -980,8 +989,15 @@ function setTab(tab) {
     ui.tab = tab;
     $$('.tab').forEach((b) => {
       const on = b.dataset.tab === tab;
+      const was = b.classList.contains('is-active');
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-selected', String(on));
+      b.classList.remove('is-pop');
+      if (on && !was) {
+        void b.offsetWidth;
+        b.classList.add('is-pop');
+        setTimeout(() => b.classList.remove('is-pop'), 240);
+      }
     });
     $$('.panel').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
 
@@ -1081,7 +1097,8 @@ function openMailboxBoard() {
 }
 
 function talkRikuHome() {
-  const r = pick(['r-wave', 'r-flower']);
+  // 집 앞 리쿠 반응: r-flower 클립은 내용이 옷장(18/19/20) 씬이라 쓰지 않고 집 앞 손 흔들기(r-wave)만 쓴다
+  const r = 'r-wave';
   player.play([r, '06'], { loop: true });
   showBubble(getRikuHomeLines());    // 탭할 때마다 그 순간의 남은 할 일 개수로 말함
 }
@@ -1177,7 +1194,6 @@ function changeOutfit() {
       onEnd: () => {
         // 20 포즈가 끝나면 반복하지 않고 마지막 정면 자세로 멈춘다 + 미세 아이돌 바운스(영상 CSS, 발밑 고정)
         if (ui.tab === 'home') { applyOverlays(); renderWardrobe(); }
-        if (!video.loop) video.classList.add('is-idol-bounce');
       },
     });
     return;
@@ -1879,6 +1895,135 @@ function renderAccordions() {
   accHost.innerHTML = ACCORDION_DEFS.map(accordionHTML).join('');
 }
 
+/* ───────────── 드레스룸 미리보기 크로마키 합성 ─────────────
+   레이어 v2(원본 그림에서 분리한 캐릭터, 마젠타 배경)만 연노랑 미리보기 틀 가운데에 그린다.
+   방·거울·소품 배경 없이 캐릭터만, 자주색 번짐(despill) 제거. */
+const drCanvas = $('#drCanvas');
+const drChar = $('#drChar');
+let drGL = null, drReady = false, drProg = null, drBuf = null, drTex = null;
+function initDrChroma() {
+  if (drReady) return true;
+  if (!drCanvas) return false;
+  let g = null;
+  try { g = drCanvas.getContext('webgl', { alpha: false, antialias: false }); } catch (e) { g = null; }
+  if (!g) return false;
+  const sh = (type, src) => {
+    const shd = g.createShader(type); g.shaderSource(shd, src); g.compileShader(shd);
+    if (!g.getShaderParameter(shd, g.COMPILE_STATUS)) { console.warn('[drchroma]', g.getShaderInfoLog(shd)); return null; }
+    return shd;
+  };
+  const vs = sh(g.VERTEX_SHADER, 'attribute vec2 a_pos; attribute vec2 a_uv; varying vec2 v_uv; void main(){ v_uv = a_uv; gl_Position = vec4(a_pos, 0.0, 1.0); }');
+  const fs = sh(g.FRAGMENT_SHADER, `precision mediump float; varying vec2 v_uv; uniform sampler2D u_tex;
+    void main(){
+      vec4 c = texture2D(u_tex, v_uv);
+      float m = min(c.r, c.b) - c.g;            // 자주색(마젠타) 정도 — 배경 1, 피부·옷은 0 이하
+      float a = 1.0 - smoothstep(0.16, 0.42, m);
+      float spill = max(0.0, m + 0.06) * a;     // 자주색 번짐을 초록 쪽으로 당겨 제거
+      vec3 rgb = c.rgb;
+      rgb.r -= spill * 0.55;
+      rgb.b -= spill * 0.55;
+      gl_FragColor = vec4(rgb, a);
+    }`);
+  if (!vs || !fs) return false;
+  const prog = g.createProgram(); g.attachShader(prog, vs); g.attachShader(prog, fs); g.linkProgram(prog);
+  if (!g.getProgramParameter(prog, g.LINK_STATUS)) { console.warn('[drchroma]', g.getProgramInfoLog(prog)); return false; }
+  drProg = { prog, aPos: g.getAttribLocation(prog, 'a_pos'), aUV: g.getAttribLocation(prog, 'a_uv'), uTex: g.getUniformLocation(prog, 'u_tex') };
+  g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+  g.viewport(0, 0, drCanvas.width, drCanvas.height);
+  drBuf = g.createBuffer();
+  g.bindBuffer(g.ARRAY_BUFFER, drBuf);
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array(16), g.DYNAMIC_DRAW);
+  drTex = g.createTexture();
+  g.bindTexture(g.TEXTURE_2D, drTex);
+  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+  drGL = g; drReady = true;
+  return true;
+}
+function syncDressroomChar() {
+  if (!drChar || !dressroomEl) return;
+  if (dressroomEl.hidden) { try { drChar.pause(); } catch (e) { /* noop */ } return; }
+  const key = currentClipKey;
+  let name;
+  if (key === '19_wardrobe_change') name = 'mint-19';
+  else if (key === '20_wardrobe_done') name = 'mint-20';
+  else name = (state.outfit === 'mint' ? 'mint' : 'basic') + '-18';
+  if (drChar.dataset.clip !== name) {
+    drChar.dataset.clip = name;
+    drChar.loop = name.endsWith('-18');
+    drChar.src = `media/v2char/${name}.mp4`;
+    drChar.load();
+  } else {
+    drChar.loop = name.endsWith('-18');
+  }
+  try { const p = drChar.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* noop */ }
+}
+function drState() {
+  const key = currentClipKey;
+  if (key === '19_wardrobe_change') return 'spin';
+  if (key === '20_wardrobe_done') {
+    const ended = video.ended || (video.duration && video.currentTime >= video.duration - 0.08);
+    return ended ? 'bounce' : 'pose';
+  }
+  return 'idle';
+}
+function drVerts() {
+  const W = drCanvas.width, H = drCanvas.height;
+  const CX = 0.50, FEET = 0.83, CH = 0.50;      // 레이어 v2 캐릭터: 중심 x 50%, 발밑 83%, 높이 50%
+  let desiredH = 0.78 * H;
+  let flip = false;
+  const anim = drState();
+  if (anim === 'spin') {
+    const dur = (video.duration && Number.isFinite(video.duration)) ? video.duration : 3;
+    const p = Math.max(0, Math.min(1, video.currentTime / dur));
+    const c = Math.cos(p * Math.PI * 2);
+    flip = c < 0;
+    desiredH *= Math.max(0.08, Math.abs(c));
+  } else if (anim === 'bounce') {
+    const b = 0.5 - 0.5 * Math.cos(performance.now() / 1000 * Math.PI * 2 / 1.5);
+    desiredH *= 1 + 0.02 * b;
+  }
+  const k = desiredH / (CH * 540);
+  const fw = 960 * k, fh = 540 * k;
+  const left = 0.5 * W - CX * fw;
+  const top = 0.88 * H - FEET * fh;
+  const x0 = (left / W) * 2 - 1, x1 = ((left + fw) / W) * 2 - 1;
+  const y0 = 1 - (top / H) * 2, y1 = 1 - ((top + fh) / H) * 2;
+  const uL = flip ? 1 : 0, uR = flip ? 0 : 1;
+  return [x0, y0, uL, 0, x0, y1, uL, 1, x1, y0, uR, 0, x1, y1, uR, 1];
+}
+function drLoop() {
+  requestAnimationFrame(drLoop);
+  if (!drReady) return;
+  if (!dressroomEl || dressroomEl.hidden) return;
+  const anim = drState();
+  const prev = document.querySelector('#drPreview');
+  if (prev) prev.dataset.anim = anim;
+  const g = drGL;
+  g.viewport(0, 0, drCanvas.width, drCanvas.height);
+  g.clearColor(249 / 255, 239 / 255, 174 / 255, 1);
+  g.clear(g.COLOR_BUFFER_BIT);
+  if (drChar.readyState >= 2 && drChar.videoWidth) {
+    g.enable(g.BLEND);
+    g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
+    g.activeTexture(g.TEXTURE0);
+    g.bindTexture(g.TEXTURE_2D, drTex);
+    try { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, drChar); } catch (e) { return; }
+    g.useProgram(drProg.prog);
+    g.uniform1i(drProg.uTex, 0);
+    g.bindBuffer(g.ARRAY_BUFFER, drBuf);
+    g.bufferData(g.ARRAY_BUFFER, new Float32Array(drVerts()), g.DYNAMIC_DRAW);
+    g.enableVertexAttribArray(drProg.aPos);
+    g.vertexAttribPointer(drProg.aPos, 2, g.FLOAT, false, 16, 0);
+    g.enableVertexAttribArray(drProg.aUV);
+    g.vertexAttribPointer(drProg.aUV, 2, g.FLOAT, false, 16, 8);
+    g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  }
+}
+if (initDrChroma()) requestAnimationFrame(drLoop);
+
 /* ─────────────────────────── 옷장 카드 ─────────────────────────── */
 
 function renderWardrobe() {
@@ -1888,7 +2033,7 @@ function renderWardrobe() {
   if (homeHint) homeHint.hidden = inWardrobe;
   const showDr = inWardrobe && ui.dressroom && !board.open && !ui.celebrating && !!state.settings.overlays;
   dressroomEl.hidden = !showDr;
-  try { video.classList.toggle('is-dressroom', showDr); } catch (err) { /* noop */ }
+  syncDressroomChar();
   if (!showDr) return;
   buildDressroom();
   const curName = OUTFIT_NAME[state.outfit] || '기본 복';

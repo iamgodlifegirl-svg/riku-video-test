@@ -8,7 +8,7 @@
   <meta name="description" content="모여봐요 리쿠의 숲 — iPhone/iPad Safari 탭 상호작용 테스트용 웹 앱 (데모 데이터)">
   <title>모여봐요 리쿠의 숲 · 탭 상호작용 테스트</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A1%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=9d3c48d2">
+  <link rel="stylesheet" href="styles.css?v=a4255a59">
 </head>
 <body>
 <div class="app" id="app">
@@ -68,7 +68,7 @@
         </div>
         <div class="dr-body">
           <div class="dr-grid dr-grid-left" id="drGridLeft"></div>
-          <div class="dr-center"><div class="dr-preview" id="drPreview"><span class="dr-preview-label" id="drPreviewLabel">지금 입은 옷: 기본 복</span></div></div>
+          <div class="dr-center"><div class="dr-preview" id="drPreview"><canvas class="dr-canvas" id="drCanvas" width="360" height="420" aria-hidden="true"></canvas><video id="drChar" class="dr-char" muted playsinline preload="auto" aria-hidden="true"></video><span class="dr-preview-label" id="drPreviewLabel">지금 입은 옷: 기본 복</span></div></div>
           <div class="dr-grid dr-grid-right" id="drGridRight"></div>
         </div>
         <div class="dr-foot">
@@ -133,10 +133,10 @@
 
   <!-- ───────────── 4탭 메뉴 ───────────── -->
   <nav class="tabs" role="tablist" aria-label="메뉴">
-    <button class="tab is-active" role="tab" aria-selected="true" data-tab="main" id="tab-main"><span class="tab-title">메인</span><span class="tab-sub">주민센터</span></button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="home" id="tab-home"><span class="tab-title">홈</span><span class="tab-sub">집</span></button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="exercise" id="tab-exercise"><span class="tab-title">운동</span><span class="tab-sub">운동</span></button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="study" id="tab-study"><span class="tab-title">공부</span><span class="tab-sub">대화</span></button>
+    <button class="tab is-active" role="tab" aria-selected="true" data-tab="main" id="tab-main"><span class="tab-ico" aria-hidden="true"><img class="leaf-shadow" src="media/leaf/leaf-shadow.png" alt=""><img class="leaf leaf-main" src="media/leaf/leaf-main.png" alt=""></span><span class="tab-title">메인</span><span class="tab-sub">주민센터</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="home" id="tab-home"><span class="tab-ico" aria-hidden="true"><img class="leaf-shadow" src="media/leaf/leaf-shadow.png" alt=""><img class="leaf leaf-home" src="media/leaf/leaf-home.png" alt=""></span><span class="tab-title">홈</span><span class="tab-sub">집</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="exercise" id="tab-exercise"><span class="tab-ico" aria-hidden="true"><img class="leaf-shadow" src="media/leaf/leaf-shadow.png" alt=""><img class="leaf leaf-exercise" src="media/leaf/leaf-exercise.png" alt=""></span><span class="tab-title">운동</span><span class="tab-sub">운동</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="study" id="tab-study"><span class="tab-ico" aria-hidden="true"><img class="leaf-shadow" src="media/leaf/leaf-shadow.png" alt=""><img class="leaf leaf-study" src="media/leaf/leaf-study.png" alt=""></span><span class="tab-title">공부</span><span class="tab-sub">대화</span></button>
   </nav>
 
   <!-- ───────────── 탭별 상세 영역 ───────────── -->
@@ -283,6 +283,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=9d3c48d2"></script>
+<script src="app.js?v=a4255a59"></script>
 </body>
 </html>
