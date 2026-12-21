@@ -29,8 +29,10 @@ const EDITOR_KEY = 'riku-editor';
 const DEPLOY_NOTICE = '아직 준비 중입니다';
 
 /* ── 오프닝 영상 ──
-   · 앱을 열면 화면 전체(fixed) 오버레이에서 media/opening/opening-basic.mp4(1280×720 · 60fps · 약 6.97초)를 재생하고,
-     끝나면 지금의 첫 장면(주민센터 안내방송 01)으로 자연스럽게 잇는다.
+   · 앱을 열면 스테이지(16:9 .stage 상자) 안에서 media/opening/opening-basic.mp4(1280×720 · 60fps · 약 6.97초)를 재생하고,
+     끝나면 지금의 첫 장면(통합 아침 방송 01u)으로 자연스럽게 잇는다.
+     (2026-12-21 도아 님 지시: 전체 화면 어두운 오버레이가 아니라 스테이지 안에서만 재생, 로고·크림 배경은 그대로 보임)
+   · 재생 중에는 body.is-opening 으로 스테이지 아래 영역(.tabs·.panels)과 스테이지 안의 다른 오버레이를 숨긴다.
    · 오프닝 끝 6.3~7.0초에 아이리스 클로즈가 영상 안에 이미 들어 있으므로 앱의 아이리스(runWithIris)는 다시 적용하지 않는다.
    · 한 번 보면 sessionStorage(riku-opening-seen=1)로 기억해 같은 세션 재방문에서는 건너뛴다.
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
@@ -38,7 +40,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
 const OPENING_SRC = 'media/opening/opening-basic.mp4';
 const OPENING_POSTER = 'media/opening/opening-poster.jpg';
 const OPENING_KEY = 'riku-opening-seen';
-const OPENING_CROSS_SEC = 0.62;    // 영상 끝나기 이만큼 전에 아래 01 첫 장면을 시작하고 오버레이를 fade-out(크로스페이드)
+const OPENING_CROSS_SEC = 0.62;    // 영상 끝나기 이만큼 전에 아래 통합 아침 방송(01u)을 시작하고 오프닝을 fade-out(크로스페이드)
 const OPENING_FADE_MS = 420;       // 자연 전환 fade-out (styles.css .opening transition 0.42s 와 맞춤)
 const OPENING_SKIP_FADE_MS = 180;  // 탭 건너뛰기 fade-out
 let editorOn = (() => {
@@ -68,6 +70,9 @@ const MENU_DEFAULT_LABELS = ['오늘의 일정', '오늘의 할 일', '이번 �
 const CLIPS = {
   '01': { file: '01_resident-center_broadcast-start.mp4' },
   '02': { file: '02_resident-center_broadcast-talk.mp4' },
+  /* 01u — 통합 아침 방송: 말하기(0~17.65s) → 박수(17.65~22.30s) → 메뉴 등장(22.30~25.29s)을
+     한 파일로 이어 붙여, 방송 중 <video src> 교체·깜빡임 없이 재생한다. */
+  '01u': { file: '01_broadcast-unified.mp4' },
   '03': { file: '03_briefing_menu-appear.mp4' },
   '04': { file: '04_briefing_check-clap.mp4' },
   '05': { file: '05_briefing_panel-open.mp4' },
@@ -505,6 +510,7 @@ function showBubble(lines, opts = {}) {
 function typeLine(line) {
   clearBubbleTimers();
   setName(line.name || '');
+  if (typeof line.onEnter === 'function') line.onEnter();
   bub.full = typeof line.text === 'function' ? String(line.text()) : line.text;
   bub.typing = true;
   bubbleEl.classList.remove('has-next');
@@ -569,12 +575,44 @@ function tapBubble() {
 }
 
 /* 대사 (데모 문구) — 대사 줄마다 name을 넣어 말풍선 왼쪽 위 노란 알약 이름표에 리쿠/쿠리를 표시 */
+const BROADCAST_GREETINGS = [
+  '여러분~! 좋은 아침이에요!',
+  '좋은 아침이에요! 오늘도 반가워요!',
+  '안녕~! 상쾌한 아침이에요!',
+  '좋은 아침! 오늘 하루도 힘차게 시작해요!',
+];
+const BROADCAST_CLOSINGS = [
+  '자, 오늘의 브리핑 메뉴를 열어볼게!',
+  '오늘 일정이랑 할 일, 같이 확인해 보자!',
+  '준비됐으면 메뉴에서 골라 줘!',
+];
+/* 통합 아침 방송(01u) 구간 경계(초) */
+const BROADCAST_CLAP_AT = 17.65;   // 말하기 끝 → 박수 시작
+const BROADCAST_MENU_AT = 22.30;   // 박수 끝 → 메뉴 등장(03 구간) 시작
+function pickOne(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function getBroadcastLines() {
+  const greet = pickOne(BROADCAST_GREETINGS);
+  const closing = pickOne(BROADCAST_CLOSINGS);
   return [
-    { name: '리쿠', text: '여러분~! 좋은 아침이에요!' },
-    { name: '리쿠', text: '오늘의 일정을 알려드릴게요!' },
-    { name: '리쿠', text: () => { const remain = remainingTodos(); return remain > 0 ? `오늘의 할 일은 ${remain}개 남았어요!` : '오늘의 할 일은 모두 끝냈어요!'; } },
-    { name: '리쿠', text: '브리핑 메뉴를 열어볼게!' },
+    { name: '리쿠', text: greet },
+    { name: '리쿠', text: () => { const n = state.events.length; return n > 0 ? `오늘의 일정은 ${n}개!` : '오늘은 나의 인생처럼 쵼쵸~니~'; } },
+    { name: '리쿠', text: () => { const remain = remainingTodos(); return remain > 0 ? `할 일은 ${remain}개 있어요!` : '할 일을 모두 끝냈어요!'; } },
+    {
+      name: '리쿠',
+      text: closing,
+      onEnter: () => {
+        // ④번 줄이 뜰 때 같은 <video> 안에서 박수 구간(17.65s)으로 이동한다 — src 교체 없음(깜빡임 없음)
+        if (ui.tab !== 'main' || ui.mainPhase !== 'broadcast') return;
+        if (!currentClip || currentClip.file !== '01_broadcast-unified.mp4') return;
+        if (video.ended || video.currentTime >= BROADCAST_CLAP_AT) return;
+        // 서버가 Range 요청을 지원해 원하는 위치로 탐색(seekable)할 수 있을 때만 이동한다.
+        // (로컬 정적 서버처럼 탐색 불가한 스트림에서 currentTime을 바꾸면 0초로 되감기므로 건너뛴다)
+        const sk = video.seekable;
+        if (sk && sk.length && sk.end(sk.length - 1) >= BROADCAST_CLAP_AT) {
+          try { video.currentTime = BROADCAST_CLAP_AT; } catch (err) { /* noop */ }
+        }
+      },
+    },
   ];
 }
 function getRikuHomeLines() {
@@ -1122,17 +1160,16 @@ function setTab(tab) {
 /* ───────── 메인 탭 ───────── */
 
 function startBroadcastChain() {
-  // ① 좋은 아침 → ② 일정 안내 → ③ 남은 할 일 N개 → ④ 브리핑 메뉴를 열어볼게! → 탭하면 바로 메뉴
+  // ① 좋은 아침 → ② 일정 안내 → ③ 남은 할 일 N개 → ④ 브리핑 메뉴를 열어볼게! → 다 넘기면 메뉴
+  // 탭으로 한 줄씩 넘기고, 마지막 줄을 넘겨야 메뉴가 열린다(영상 길이 때문에 대사가 잘리지 않게).
   showBubble(getBroadcastLines(), { sticky: true, onEnd: openBriefingMenu });
 }
 
-/* 메인 주민센터 방송: 01을 처음부터 끝까지 1회 재생 → 끝나면 자동으로 브리핑 메뉴(openBriefingMenu). 반복 없음.
-   초록 건너뛰기 버튼은 그대로 바로 openBriefingMenu() */
+/* 메인 주민센터 아침 방송: 통합 클립(01u: 말하기→박수→메뉴 등장)을 한 번 재생(loop 없음).
+   끝나면 마지막 프레임(메뉴 등장 자세)에서 그대로 멈춰 대기한다 — 방송 중 <video src> 교체 없음.
+   말풍선 ④줄을 탭하거나 초록 건너뛰기 버튼을 누르면 openBriefingMenu(). */
 function playMainBroadcastOnce() {
-  player.play(['01'], {
-    loop: false,
-    onEnd: () => { if (ui.tab === 'main' && ui.mainPhase === 'broadcast') openBriefingMenu(); },
-  });
+  player.play(['01u'], { loop: false });
 }
 
 function enterMainTab() {
@@ -1163,13 +1200,31 @@ function openBriefingMenu() {
   ui.mainPhase = 'menu';
   ui.menuVisible = false;
   applyOverlays();
+  const revealMenu = () => {
+    if (ui.tab !== 'main' || ui.mainPhase !== 'menu') return;
+    ui.menuVisible = true;
+    applyOverlays();
+  };
+  // 통합 아침 방송(01u)이 이미 메뉴 등장 구간(22.30s~)까지 와 있으면 <video src>를 바꾸지 않고
+  // 그 클립의 끝(마지막 프레임 정지)까지 기다렸다가 메뉴를 보여 준다(교체·깜빡임 없음).
+  if (currentClip && currentClip.file === '01_broadcast-unified.mp4' && (video.ended || video.currentTime >= BROADCAST_MENU_AT)) {
+    if (video.ended) { revealMenu(); return; }
+    let done = false;
+    let timer = 0;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      video.removeEventListener('ended', finish);
+      revealMenu();
+    };
+    timer = setTimeout(finish, Math.max(0, (video.duration - video.currentTime) * 1000) + 400);
+    video.addEventListener('ended', finish);
+    return;
+  }
   player.play(['03'], {
     loop: false,                        // 마지막 프레임(메뉴를 가리키는 자세)에서 멈춰 메뉴를 보여줌
-    onEnd: () => {
-      if (ui.tab !== 'main' || ui.mainPhase !== 'menu') return;
-      ui.menuVisible = true;
-      applyOverlays();
-    },
+    onEnd: revealMenu,
   });
 }
 
@@ -1907,7 +1962,7 @@ function playTodoClap() {
   }
   if (ui.tab === 'main') {
     if (ui.mainPhase === 'menu') player.play(['04', '03'], { loop: false });
-    else player.play(['04', '01'], { loop: false, onEnd: () => { if (ui.tab === 'main' && ui.mainPhase === 'broadcast') openBriefingMenu(); } });
+    else player.play(['04', '01u'], { loop: false });
   } else if (ui.tab === 'home' && ui.homePhase === 'house') {
     player.play(['04', '06'], { loop: true });
   }
@@ -2031,7 +2086,7 @@ function toggleEvent(listName, id) {
   renderBoard();
   applyOverlays();
   if (ev.done) {
-    if (board.open) { peekBoard(true); player.play(['04'], { loop: false, onEnd: () => { peekBoard(false); player.play(ui.tab === 'home' ? ['07'] : ['01'], ui.tab === 'home' ? { loop: true } : { loop: false, onEnd: () => { if (ui.tab === 'main' && ui.mainPhase === 'broadcast') openBriefingMenu(); } }); } }); }
+    if (board.open) { peekBoard(true); player.play(['04'], { loop: false, onEnd: () => { peekBoard(false); player.play(ui.tab === 'home' ? ['07'] : ['01u'], ui.tab === 'home' ? { loop: true } : { loop: false }); } }); }
     else playTodoClap();
   }
 }
@@ -2668,7 +2723,7 @@ function resetIdleTimer() {
 }
 function maybeIdleReaction() {
   if (document.hidden || board.open || !state.settings.overlays || ui.celebrating) return;
-  if (ui.tab === 'main' && ui.mainPhase === 'broadcast' && video.paused === false) {
+  if (ui.tab === 'main' && ui.mainPhase === 'broadcast' && video.paused === false && bubbleEl.hidden && currentClip && currentClip.file !== '01_broadcast-unified.mp4') {
     player.play(['r-music', '01'], { loop: true });
   } else if (ui.tab === 'home' && ui.homePhase === 'house') {
     player.play(['r-wave', '06'], { loop: true });
@@ -2724,7 +2779,15 @@ function teardownOpening() {
   }
 }
 
-/* 아래 첫 장면(메인 탭 아침 방송 01) 시작. 오프닝이 이미 01을 시작한 경우 한 번만 실행 */
+/* 스테이지 아래 영역(.tabs·.panels)을 부드럽게 드러낸다 — 오프닝 재생 중에는 body.is-opening 으로 숨김 */
+function revealBelowStage() {
+  if (!document.body.classList.contains('is-opening')) return;
+  document.body.classList.remove('is-opening');
+  document.body.classList.add('opening-reveal');
+  setTimeout(() => document.body.classList.remove('opening-reveal'), OPENING_FADE_MS + 120);
+}
+
+/* 아래 첫 장면(메인 탭 아침 방송 01u) 시작. 오프닝이 이미 01을 시작한 경우 한 번만 실행 */
 function startFirstSceneUnderOpening() {
   if (openingAppStarted) return;
   openingAppStarted = true;
@@ -2736,6 +2799,7 @@ function revealFirstScene(mode) {
   openingActive = false;
   markOpeningSeen();
   startFirstSceneUnderOpening();
+  revealBelowStage();
   const wait = mode === 'skip' ? OPENING_SKIP_FADE_MS : OPENING_FADE_MS;
   openingEl.classList.remove('is-leaving', 'is-skip');
   if (mode === 'skip') openingEl.classList.add('is-skip');
@@ -2748,12 +2812,13 @@ function revealFirstScene(mode) {
   }, wait + 40);
 }
 
-/* 영상 로드 실패·재생 불가 폴백: 오버레이를 즉시 닫고 첫 장면으로 */
+/* 영상 로드 실패·재생 불가 폴백: 오프닝을 즉시 닫고 첫 장면으로 */
 function finishOpeningNow() {
   if (!openingActive) return;
   openingActive = false;
   markOpeningSeen();
   startFirstSceneUnderOpening();
+  revealBelowStage();
   openingEl.hidden = true;
   openingEl.classList.remove('is-leaving', 'is-skip');
   teardownOpening();
@@ -2798,6 +2863,8 @@ function startOpening() {
   openingActive = true;
   openingBlocked = false;
   openingAppStarted = false;
+  document.body.classList.remove('opening-reveal');
+  document.body.classList.add('is-opening');   // 스테이지 아래 영역(.tabs·.panels) 숨김
   openingEl.hidden = false;
   openingEl.classList.remove('is-leaving', 'is-skip');
   showOpeningHint('탭하면 건너뛰기', 2600);
@@ -2884,12 +2951,13 @@ function init() {
     }
   }, 1000);
 
-  /* 자동 재생이 막혔을 때(iOS 저전력 모드 등) 화면을 한 번 터치하면 다시 재생 시도 */
-  stage.addEventListener('pointerdown', () => { if (video.paused) ensurePlaying(); }, { passive: true });
+  /* 자동 재생이 막혔을 때(iOS 저전력 모드 등) 화면을 한 번 터치하면 다시 재생 시도
+     (끝까지 재생된 영상(ended)은 터치해도 처음부터 다시 틀지 않는다 — 마지막 프레임 정지 유지) */
+  stage.addEventListener('pointerdown', () => { if (video.paused && !video.ended) ensurePlaying(); }, { passive: true });
 
   /* 다른 앱/탭에 갔다가 돌아오면 재생 유지 */
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && video.paused && video.getAttribute('src')) ensurePlaying();
+    if (!document.hidden && video.paused && !video.ended && video.getAttribute('src')) ensurePlaying();
   });
 
   resetIdleTimer();
