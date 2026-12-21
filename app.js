@@ -37,8 +37,8 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
    · 한 번 보면 sessionStorage(riku-opening-seen=1)로 기억해 같은 세션 재방문에서는 건너뛴다.
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
-const OPENING_SRC = 'media/opening/opening-basic.mp4?v=f03a7a40';
-const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=f03a7a40';
+const OPENING_SRC = 'media/opening/opening-basic.mp4?v=4caccbad';
+const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=4caccbad';
 const OPENING_KEY = 'riku-opening-seen';
 const OPENING_CROSS_SEC = 0.62;    // 영상 끝나기 이만큼 전에 아래 통합 아침 방송(01u)을 시작하고 오프닝을 fade-out(크로스페이드)
 const OPENING_FADE_MS = 420;       // 자연 전환 fade-out (styles.css .opening transition 0.42s 와 맞춤)
@@ -586,15 +586,48 @@ function tapBubble() {
 
 /* 대사 (데모 문구) — 대사 줄마다 name을 넣어 말풍선 왼쪽 위 노란 알약 이름표에 리쿠/쿠리를 표시 */
 const BROADCAST_GREETINGS = [
-  '여러분~! 좋은 아침이에요!',
-  '좋은 아침이에요! 오늘도 반가워요!',
-  '안녕~! 상쾌한 아침이에요!',
-  '좋은 아침! 오늘 하루도 힘차게 시작해요!',
+  '안녕하세요~! 여러분~ 좋은 아침입니다!',
+  '皆さん、おはようございます！',
+  '오늘 하루 어떠신가요? ᵒ▽ᵒ',
+  '오늘은 날씨가 참 좋아요!',
+  '안녕하세요 리쿠 입니다!  ( ˆ ̳◝ ·̫ ◜ ̳ˆ )',
+  '햄햄 왓덩    "૮₍ ˶•⤙•˶ ₎ა',
+  '今日一日はどうだった？ ᵒ▽ᵒ',
+  '今日は天気がすごくいいね！',
+  'こんにちは、リクです！ ( ˆ ̳◝ ·̫ ◜ ̳ˆ )',
+  'ハムハム来たよん "૮₍ ˶•⤙•˶ ₎ა',
+  '今日からあなたの苗字は前田です。',
+  '明日の花火大会、16時に駅。遅れんなよ。',
+  '今日も一日おつかれさまハム〜！',
 ];
 const BROADCAST_CLOSINGS = [
-  '자, 오늘의 브리핑 메뉴를 열어볼게!',
-  '오늘 일정이랑 할 일, 같이 확인해 보자!',
-  '준비됐으면 메뉴에서 골라 줘!',
+  '믿겨가 안 된다...Σ(°△° ꪱꪱꪱ)',
+  '헙! 그거 초코리야...? (/❛o❛\\)',
+  '애기 귀여워해줭 히히',
+  '리쿠애햄이지 ₍ᵔ.˛.ᵔ₎',
+  '나 사랑 많아',
+  '찌랑해요 강아띠',
+  'ほめられるとはずかちぃよ〜',
+  'ゆめの中で絶対会おうね！おやすみ〜',
+];
+/* 공부 탭 쿠리 질문 — 2026-12-21 도아 님 지시: 16개 중 랜덤 */
+const STUDY_KURI_LINES = [
+  '믿겨가 안 된다...Σ(°△° ꪱꪱꪱ)',
+  '애기 귀여워해줭 히히',
+  '리쿠애햄이지 ₍ᵔ.˛.ᵔ₎',
+  '나 사랑 많아',
+  '찌랑해요 강아띠',
+  'ほめられるとはずかちぃよ〜',
+  'ゆめの中で絶対会おうね！おやすみ〜',
+  'みんな、あいしてるよ〜 ≽^• ˕ • ྀི≼',
+  'ぼく、きみのだいだいだーいすきハム~ (´｡• ᵕ •｡`)',
+  '헙!.ᐟ.. 그고 초코리야...?(/❛o❛\\)',
+  '520 이거 사랑한다는 뜻이지?? 진짜 넘 로맨틱하다 헤헤',
+  '지구에서 태어날 수 있어서 좋당',
+  '지구는 신기하다',
+  '세상에 시간이 있는 거 신기하다',
+  '인간은 계속 성장할 수 있는 게 아름답네',
+  '인간은 불편한데 재밌네',
 ];
 /* 통합 아침 방송(01u) 구간 경계(초) — 2026-12-21 도아 님 지시:
    "여기서부터 말한 순서랑 영상 싱크 맞춰야돼 말풍선 가만히 냅둬도 자동으로 넘어가게" */
@@ -663,7 +696,7 @@ function getExerciseQuestionLines() {
 }
 function getKuriLines() {
   return [
-    { name: '쿠리', text: '얼마나 똑똑해졌어?' },
+    { name: '쿠리', text: pickOne(STUDY_KURI_LINES) },
   ];
 }
 function getRikuStudyLines() {
