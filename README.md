@@ -182,3 +182,14 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - **리쿠 말풍선 이름표 “リク”**: 말풍선 노란 알약 이름표(`#bubbleName`)에 들어가는 리쿠 이름을 `'리쿠'` → **`'リク'`** 로 모든 대사 정의(`getBroadcastLines`·`getRikuHomeLines`·`getInteriorLines`·`getWardrobeLines`·`getExerciseQuestionLines`·`getRikuStudyLines`·`playCelebrate`·옷 갈아입기 완료·운동 완료·공부 완료 등)에서 통일했다. 쿠리 이름표(`'쿠리'`)·브리핑 게시판 이름표(`#boardNametag`)·대사 속 “리쿠” 문구는 그대로.
 - 바뀐 파일: `app.js`, `index.html`(캐시 버스터 `fe23199e` — `styles.css`·`app.js`·`OPENING_SRC`·`OPENING_POSTER`, `#bubbleName` 초기 글자 `リク`), `README.md`.
 - 테스트: `work/riku-forest-web-shots3/test-runner-playwright.py` — 완료 중 박수 4초 넘게 반복 유지, 체크 해제 즉시 12 반복 복귀, 체크 상태 재진입 시 박수 반복, 말풍선 이름표 `リク` 검증으로 갱신·추가.
+
+## 2026-12-21 추가 11 — 스테이지 아래 UI 동물의 숲 스타일 개편 (도아 님 참조 디자인)
+- 도아 님 첨부 참조 디자인(`attachments/2026-12-21/image-15f97453265e462e9b28036fd61c25a5.jpg`)에 맞춰 스테이지 아래 영역을 다시 디자인했다. `.stage`·`.opening`·`.tabs`·`#mainMenu`·`#board` 와 기존 ID·클래스·동작은 그대로다.
+- **별무늬 배경(`body`)**: 크림 점선(`radial-gradient`) → 밑색 `#F7F0DF`(`--bg`, rgb 247,240,223) + 작은/중간 5각 별이 섞인 인라인 SVG data-URI 타일(240×240, `#F2E4BE`·`#EBD9AC`). `opening_smoke.py` 의 배경 검사도 새 별무늬 기준으로 갱신.
+- **상단 버튼(`.action-row`)**: 왼쪽 `디데이 · 카운트다운 관리` = 크림 알약(`#FFFDF7`·테두리 `#DFC89D`·아래 입술 `0 3px 0 #E5D4B3`·글자 `#5A4228`), 오른쪽 `＋ 일정 / 할 일 추가` = 글로시 초록 알약(그라데이션 `#86D25E→#6DC24B→#56AB35`, 윗면 하이라이트·대각 광택, 아래 입술 `#448C28`, 흰 굵은 글씨). 390px 폭에서도 한 줄로 들어가도록 `white-space: nowrap`·여백 조정.
+- **힌트(`.hint`)**: `건너뛰기`·`박수(04)` 는 `<b class="hl">` 로 연노랑 형광펜 강조(`#FBE7A8`).
+- **아코디언(`.acc`)**: `#FFFDF7→#FBF5E6` 그라데이션·`border-radius: 22px`·`1.5px solid #E2CCA5`·아래 입술+부드러운 그림자, 열림 상태에 점선 내곽선(`::after`). 머리는 초록 삼각형(열림 ▼, 접힘 ▶는 크림 원 안), 짙은 갈색 제목 + 연갈색 개수, 접힘 시 오른쪽 `접힘 · 제목만`.
+- **아이템 카드(`.item`)**: `#FFFDF9`·`border-radius: 16px`·`1.5px solid #EBDAB8`·아래 입술. 체크박스(`.item .chk`)는 체크 시 기존 잎 에셋(`media/leaf/leaf-press.png`) 위 흰 `✓`, 미체크 시 크림 원 + 옅은 잎 실루엣. 시간/종일 배지는 연노랑 알약(`#F3E5BA`·글자 `#7A5C2E`)에 `종일 ☀️` / `🕒 09:30 ~ 10:00` 형태. 완료 항목은 참조 디자인대로 취소선 없이 초록 잎으로만 구분. `수정` 은 크림 알약, `삭제` 는 연분홍 알약(`#FDECEC`·`#F0B7B7`·`#B94A48`). `+ 일정 추가` 는 전체 너비 점선 알약(`#FBF3E0`·`1.5px dashed #DEC79E`)에 초록 `+`.
+- **푸터(`.foot`)**: 가운데 정렬 갈색 문구, `데모 데이터 처음으로 되돌리기` 는 물결 밑줄(`underline wavy #C9B28B`).
+- 바뀐 파일: `styles.css`, `app.js`, `index.html`(캐시 버스터 `d686e076` — `styles.css`·`app.js`·`OPENING_SRC`·`OPENING_POSTER`), `README.md`, `work/opening-verify/opening_smoke.py`(배경 검사 갱신).
+- 테스트: `test-runner-playwright.py` 123/123 · `verify_final.py` 30/30 · `verify_gakuran.py` 25/25 · `verify_hook.py` 7/7 · `opening_smoke.py` 24/24 · `broadcast_verify.py` 30/30 모두 PASS. 390×844 dpr2 스크린샷 `work/ui-redesign-verify/shots/below-390.png`.

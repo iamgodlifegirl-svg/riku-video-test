@@ -37,8 +37,8 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
    · 한 번 보면 sessionStorage(riku-opening-seen=1)로 기억해 같은 세션 재방문에서는 건너뛴다.
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
-const OPENING_SRC = 'media/opening/opening-basic.mp4?v=fe23199e';
-const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=fe23199e';
+const OPENING_SRC = 'media/opening/opening-basic.mp4?v=d686e076';
+const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=d686e076';
 const OPENING_KEY = 'riku-opening-seen';
 const OPENING_CROSS_SEC = 0.62;    // 영상 끝나기 이만큼 전에 아래 통합 아침 방송(01u)을 시작하고 오프닝을 fade-out(크로스페이드)
 const OPENING_FADE_MS = 420;       // 자연 전환 fade-out (styles.css .opening transition 0.42s 와 맞춤)
@@ -2339,7 +2339,8 @@ function eventItemHTML(ev, listKind) {
   const list = listKind === 'week' ? 'weekEvents' : 'events';
   const chips = [];
   if (listKind === 'week' && ev.date) chips.push(`<span class="chip-time">${esc(eventDateLabel(ev.date))}</span>`);
-  chips.push(`<span class="chip-time">${esc(eventTimeText(ev))}</span>`);
+  const timeLabel = eventTimeText(ev);
+  chips.push(`<span class="chip-time">${ev.allDay ? `${esc(timeLabel)} ☀️` : `🕒 ${esc(timeLabel)}`}</span>`);
   return `
   <li class="item ${ev.done ? 'done' : ''}">
     <button type="button" class="chk ${ev.done ? 'on' : ''}" role="checkbox" aria-checked="${ev.done}" aria-label="${esc(ev.title)} 완료" data-action="toggle-event" data-list="${list}" data-id="${ev.id}">${ev.done ? '✓' : ''}</button>
@@ -2374,7 +2375,8 @@ function accordionHTML(def) {
   if (open) {
     if (!items.length) body += '<p class="empty">아직 비어 있어요. 아래 버튼으로 추가해 보세요.</p>';
     else body += `<ul class="items">${items.map((it) => (def.kind === 'todo' ? todoItemHTML(it) : eventItemHTML(it, def.kind))).join('')}</ul>`;
-    body += `<button type="button" class="btn-add" data-action="add-item" data-kind="${def.key}">${def.addLabel}</button>`;
+    const addText = String(def.addLabel).replace(/^\+\s*/, '');
+    body += `<button type="button" class="btn-add" data-action="add-item" data-kind="${def.key}"><span class="btn-add-plus" aria-hidden="true">+</span>${esc(addText)}</button>`;
   }
   return `
   <section class="acc ${open ? 'is-open' : ''}" data-key="${def.key}">
