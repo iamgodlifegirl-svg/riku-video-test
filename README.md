@@ -151,3 +151,9 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - 오프닝 영상은 `.stage` 상자(16:9) **안에서만** 재생된다(`#opening` 을 `#stage` 안으로 이동, `position:absolute; inset:0; z-index:100`). 재생 중에는 `body.is-opening` 으로 스테이지 아래 영역(`.tabs`·`.panels`·`.foot` → 4탭·`디데이·카운트다운 관리`/`+ 일정/할 일 추가` 줄·`.hint`·아코디언·푸터)을 숨기고, 스테이지 안의 다른 오버레이(디데이/시계·말풍선·건너뛰기·메뉴·게시판)도 `visibility:hidden` 으로 가린다(오프닝 영상 위에 아무것도 얹히지 않음).
 - 오프닝이 끝나거나 튭하면 `body.is-opening` 을 빼고 `opening-reveal`로 아래 영역이 0.42초에 걸쳐 부드럽게 나타난다. 기존 동작(마무트·playsinline·autoplay, 탭/Enter/Space 건너뛰기, `sessionStorage['riku-opening-seen']`, `?opening=1` 강제 재생, 자동재생 차단 시 "탭해서 재생", 로드 실패 폴백, `<video>` 1개 규칙)은 그대로다.
 - 오프닝 스모크 `work/opening-verify/opening_smoke.py` 를 새 레이아웃 기준으로 갱신: 오프닝 박스 = 스테이지 상자, 로고·크림 점선 배경 보임, 재생 중 아래 영역·스테이지 오버레이 숨김과 종료 후 드러남 확인 (로컬 24 / 24 PASS).
+
+## 2026-12-21 추가 7 — 오프닝 영상 원본 화질(크로마키 없는 확정 원본)으로 교체
+- `media/opening/opening-basic.mp4` 를 레이어 합성본(크로마키 테두리 있음) 대신 **확정 원본 `work/opening-final/opening-preview.mp4`**(`opening-preview-confirmed.mp4` 와 동일 파일, 1280×720 · 60fps · 418프레임 · 6.967초 · H.264 · 무음 · 1,728,297B · MD5 `5fea426545fc86064a7141776dd029f6`)으로 교체했다.
+- `media/opening/opening-poster.jpg` 도 같은 원본 영상의 5.5초 프레임(타이틀·리본·리쿠가 보이는 기존 포스터와 같은 구도, 크로마키 테두리 없음)으로 다시 뽑았다(1280×720 JPEG, 156,613B).
+- **캐시 버스터 `798b48d8`**: `index.html` 의 `styles.css?v=`·`app.js?v=` 와 `app.js` 의 `OPENING_SRC`·`OPENING_POSTER` URL 에도 `?v=798b48d8` 을 붙여 iOS Safari 가 이전 mp4/jpg 를 캐시에서 쓰지 않고 새 원본을 받도록 했다.
+- 바뀐 파일: `app.js`, `index.html`, `media/opening/opening-basic.mp4`, `media/opening/opening-poster.jpg`, `README.md`.
