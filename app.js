@@ -9,7 +9,8 @@
  *  · <video> 태그 1개만 사용. 장면이 바뀌면 이전 src 를 메모리에서 해제한 뒤
  *    새 영상을 불러와 재생합니다(여러 디코딩 스트림을 동시에 올리지 않음).
  *  · 말풍선은 뮤즈가 디자인한 PNG(speech-bubble-nametag.png / speech-bubble.png)를
- *    그대로 배경으로 쓰고, PNb 안쪽 영역에 글자를 넣습니다(긴 문장은 자동 축소).
+ *    그대로 배경으로 쓰고, PNG 안쪽 영역에 글자를 넣습니다(긴 문장은 자동 축소).
+ *  · 말풍선 왼쪽 위 노란 알약 이름표에는 대사 줄의 name(리쿠/쿠리)을 넣습니다.
  *  · 상태 저장: localStorage (STORAGE_KEY). 데모 데이터만 들어 있으며 실제 개인
  *    일정/정보는 포함하지 않습니다.
  * ========================================================================== */
@@ -189,6 +190,10 @@ const ui = {
   exPhase: 'loop',             // ask | loop
   studyPhase: 'kuri',          // kuri | riku
   wardrobeSel: null,
+  dressroom: false,            // 옷장 안내 말풍선을 탭하면 드레스룸 UI(IMG_4213) 표시
+  dressroomTab: 'top',
+  dressroomSel: null,
+  irisBusy: false,
   celebrating: false,
   open: { todayEvents: true, todos: false, weekEvents: false },
 };
@@ -199,8 +204,14 @@ const board = { open: false, type: null, tab: 'todos' };
 
 const stage = $('#stage');
 const video = $('#bgVideo');
+const charRiku = $('#charRiku');
+const charKuri = $('#charKuri');
+const charHamtaro = $('#charHamtaro');
+const chromaCanvas = $('#chromaCanvas');
+const interiorTap = $('#interiorTap');
 const chrome = $('#chrome');
 const bubbleEl = $('#bubble');
+const bubbleName = $('#bubbleName');
 const bubbleText = $('#bubbleText');
 const bubbleInner = $('#bubbleInner');
 const ddayNum = $('#ddayNum');
@@ -227,6 +238,20 @@ const boardAllLabel = $('#boardAllLabel');
 const boardFoot = $('#boardFoot');
 const boardBack = $('#boardBack');
 const exYesBtn = $('#exYesBtn');
+const boardMailPill = $('#boardMailPill');
+const boardMailPillText = $('#boardMailPillText');
+const boardMailScrolls = $('#boardMailScrolls');
+const mailScrollUp = $('#mailScrollUp');
+const mailScrollDown = $('#mailScrollDown');
+const mailScrollThumb = $('#mailScrollThumb');
+const dressroomEl = $('#dressroom');
+const drTabs = $('#drTabs');
+const drGridLeft = $('#drGridLeft');
+const drGridRight = $('#drGridRight');
+const drPreviewLabel = $('#drPreviewLabel');
+const drBack = $('#drBack');
+const drWear = $('#drWear');
+const irisEl = $('#iris');
 const mailBadge = $('#mailBadge');
 const mailCount = $('#mailCount');
 const burstLayer = $('#burstLayer');
@@ -333,14 +358,14 @@ function renderClock() {
   clockAm.textContent = h24 < 12 ? 'AM' : 'PM';
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
   clockTime.textContent = `${h12}:${pad2(d.getMinutes())}`;
-  clockDate.textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
+  clockDate.textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}`;
 }
 
 /* ─────────────────────────── 말풍선 (PNG 배경 + 타자기) ─────────────────────────── */
 
 const bub = {
   lines: [], idx: 0, typing: false, timer: null, autoTimer: null, full: '',
-  loop: false, sticky: false, noNext: false, inlineBtn: false, onEnd: null, onTap: null,
+  loop: false, sticky: false, noNext: false, inlineBtn: false, size: 'wide', onEnd: null, onTap: null,
 };
 
 function bubbleSuppressed() {
@@ -362,6 +387,13 @@ function hideBubble() {
   bubbleInner.textContent = '';
   bubbleEl.hidden = true;
   if (typeof renderMailBadge === 'function') renderMailBadge();
+}
+
+/* 말풍선 왼쪽 위 노란 알약 이름표 — 대사 줄의 name(리쿠/쿠리)을 넣고 nametag PNG로 전환 */
+function setName(name) {
+  bubbleName.textContent = name || '';
+  bubbleEl.dataset.variant = name ? 'nametag' : 'plain';
+  bubbleEl.setAttribute('aria-label', name ? `말풍선(${name}) — 탭하면 다음 대사` : '말풍선 — 탭하면 다음 대사');
 }
 
 function baseBubbleFont() {
@@ -395,6 +427,8 @@ function showBubble(lines, opts = {}) {
   bub.sticky = !!opts.sticky;
   bub.noNext = !!opts.noNext;
   bub.inlineBtn = !!opts.inlineBtn;
+  bub.size = opts.size || 'wide';
+  bubbleEl.dataset.size = bub.size;
   bub.onEnd = opts.onEnd || null;
   bub.onTap = opts.onTap || null;
   bubbleEl.classList.toggle('has-inline-btn', bub.inlineBtn);
@@ -410,6 +444,7 @@ function showBubble(lines, opts = {}) {
 
 function typeLine(line) {
   clearBubbleTimers();
+  setName(line.name || '');
   bub.full = typeof line.text === 'function' ? String(line.text()) : line.text;
   bub.typing = true;
   bubbleEl.classList.remove('has-next');
@@ -473,55 +508,48 @@ function tapBubble() {
   nextLine();
 }
 
-/* 대사 (데모 문구) — 말풍선 이름표는 표시하지 않음 */
+/* 대사 (데모 문구) — 대사 줄마다 name을 넣어 말풍선 왼쪽 위 노란 알약 이름표에 리쿠/쿠리를 표시 */
 function getBroadcastLines() {
   return [
-    { text: '여러분~! 좋은 아침이에요!' },
-    { text: '오늘의 일정을 알려드릴게요!' },
-    { text: () => { const remain = remainingTodos(); return remain > 0 ? `오늘의 할 일은 ${remain}개 남았어요!` : '오늘의 할 일은 모두 끝냈어요!'; } },
-    { text: '브리핑 메뉴를 열어볼게!' },
+    { name: '리쿠', text: '여러분~! 좋은 아침이에요!' },
+    { name: '리쿠', text: '오늘의 일정을 알려드릴게요!' },
+    { name: '리쿠', text: () => { const remain = remainingTodos(); return remain > 0 ? `오늘의 할 일은 ${remain}개 남았어요!` : '오늘의 할 일은 모두 끝냈어요!'; } },
+    { name: '리쿠', text: '브리핑 메뉴를 열어볼게!' },
   ];
 }
 function getRikuHomeLines() {
   const remain = remainingTodos();
   return [
-    { text: remain > 0 ? `오늘의 할 일이 ${remain}개 남았어!` : '오늘의 할 일을 모두 끝냈어! 최고야!' },
+    { name: '리쿠', text: remain > 0 ? `오늘의 할 일이 ${remain}개 남았어!` : '오늘의 할 일을 모두 끝냈어! 최고야!' },
   ];
 }
 function getInteriorLines() {
   return [
-    { text: '이게 우리 집이야! 편하게 구경해~' },
-    { text: '옷장을 누르면 옷을 갈아입을 수 있어!' },
+    { name: '리쿠', text: '이게 우리 집이야! 편하게 구경해~' },
+    { name: '리쿠', text: '옷장을 누르면 옷을 갈아입을 수 있어!' },
   ];
 }
 function getWardrobeLines() {
-  if (state.outfit === 'mint') {
-    return [
-      { text: '지금은 민트 후드를 입고 있어!' },
-      { text: '아래 옷장 카드에서 옷을 고르고 갈아입기를 눌러 줘!' },
-    ];
-  }
   return [
-    { text: '옷장이야! 어떤 옷으로 갈아입을까?' },
-    { text: '아래 옷장 카드에서 옷을 고르고 갈아입기를 눌러 줘!' },
+    { name: '리쿠', text: '옷장이야. 어떤 옷으로 갈아입을까?' },
   ];
 }
 function getExerciseQuestionLines() {
   return [
-    { text: '오늘 운동 끝나셨나요?' },
+    { name: '리쿠', text: '오늘 운동 끝나셨나요?' },
   ];
 }
 function getKuriLines() {
   return [
-    { text: '얼마나 똑똑해졌어?' },
+    { name: '쿠리', text: '얼마나 똑똑해졌어?' },
   ];
 }
 function getRikuStudyLines() {
   const total = state.study.length;
   const done = state.study.filter((s) => s.done).length;
   return [
-    { text: total ? `오늘 공부 ${total}개 중 ${done}개 했어!` : '오늘 공부 항목이 아직 없어!' },
-    { text: (total && done === total) ? '전부 끝냈어! 정말 대단해! 🎉' : '아래 체크리스트에서 남은 걸 확인해 보자!' },
+    { name: '리쿠', text: total ? `오늘 공부 ${total}개 중 ${done}개 했어!` : '오늘 공부 항목이 아직 없어!' },
+    { name: '리쿠', text: (total && done === total) ? '전부 끝냈어! 정말 대단해! 🎉' : '아래 체크리스트에서 남은 걸 확인해 보자!' },
   ];
 }
 
@@ -610,10 +638,190 @@ function ensurePlaying() {
         if (!tapPromptShown) { tapPromptShown = true; tapPlay.hidden = false; }
       });
   }
+  [charRiku, charKuri, charHamtaro].forEach(ensureCharPlay);
+}
+
+/* ─────────────────────────── v3 레이어 합성 (빈 배경 + 마젠타 크로마키 캐릭터) ─────────────────────────── */
+let chromaGL = null, chromaCtxReady = false, chromaProg = null, chromaBuf = null, chromaTex = {}, chromaPrev = 0;
+let currentClipKey = '';
+const FULL_VERTS = [-1, 1, 0, 0, -1, -1, 0, 1, 1, 1, 1, 0, 1, -1, 1, 1];
+
+function clipKeyOf(clip) { return clip.file.replace(/\.mp4$/, ''); }
+function bgSrcOf(key) {
+  const isR = key.indexOf('reaction_') === 0;
+  return isR ? `media/v3/reactions/backgrounds/${key}_bg.mp4` : `media/v3/backgrounds/${key}_bg.mp4`;
+}
+function charPathOf(key, who) {
+  const isR = key.indexOf('reaction_') === 0;
+  return isR ? `media/v3/reactions/characters/${who}/${key}_char.mp4` : `media/v3/characters/${who}/${key}_char.mp4`;
+}
+function ensureCharPlay(cv) {
+  if (!cv || !cv.dataset.src) return;
+  try { const p = cv.play(); if (p && p.catch) p.catch(() => {}); } catch (err) { /* noop */ }
+}
+function setCharVideo(cv, path, restart, nativeLoop) {
+  if (cv.dataset.src === path) {
+    cv.loop = !!nativeLoop;
+    if (restart) { try { cv.currentTime = 0; } catch (err) { /* noop */ } }
+    ensureCharPlay(cv);
+    return;
+  }
+  cv.dataset.src = path;
+  try { cv.pause(); } catch (err) { /* noop */ }
+  cv.loop = !!nativeLoop;
+  cv.src = path;
+  cv.load();
+  ensureCharPlay(cv);
+}
+function syncCharVideos(restart, nativeLoop) {
+  if (!currentClipKey) return;
+  const rikuWho = state.outfit === 'mint' ? 'riku-mint' : 'riku-basic';
+  setCharVideo(charRiku, charPathOf(currentClipKey, rikuWho), restart, nativeLoop);
+  setCharVideo(charKuri, charPathOf(currentClipKey, 'kuri'), restart, nativeLoop);
+  setCharVideo(charHamtaro, charPathOf(currentClipKey, 'hamtaro'), restart, nativeLoop);
+}
+
+function initChroma() {
+  if (chromaCtxReady) return true;
+  if (!chromaCanvas) return false;
+  let g = null;
+  try { g = chromaCanvas.getContext('webgl', { alpha: false, antialias: false }); } catch (err) { g = null; }
+  if (!g) return false;
+  const sh = (type, src) => {
+    const s = g.createShader(type); g.shaderSource(s, src); g.compileShader(s);
+    if (!g.getShaderParameter(s, g.COMPILE_STATUS)) { console.warn('[chroma]', g.getShaderInfoLog(s)); return null; }
+    return s;
+  };
+  const vs = sh(g.VERTEX_SHADER, 'attribute vec2 a_pos; attribute vec2 a_uv; varying vec2 v_uv; void main(){ v_uv = a_uv; gl_Position = vec4(a_pos, 0.0, 1.0); }');
+  const fs = sh(g.FRAGMENT_SHADER, `precision mediump float; varying vec2 v_uv; uniform sampler2D u_tex; uniform float u_key;
+    void main(){
+      vec4 c = texture2D(u_tex, v_uv);
+      if (u_key < 0.5) { gl_FragColor = vec4(c.rgb, 1.0); }
+      else {
+        float dist = distance(c.rgb, vec3(1.0, 0.0, 1.0));
+        float a = smoothstep(0.26, 0.36, dist);
+        vec3 rgb = mix(c.rgb, vec3(dot(c.rgb, vec3(0.299, 0.587, 0.114))), (1.0 - a) * 0.45);
+        gl_FragColor = vec4(rgb, a);
+      }
+    }`);
+  if (!vs || !fs) return false;
+  const prog = g.createProgram(); g.attachShader(prog, vs); g.attachShader(prog, fs); g.linkProgram(prog);
+  if (!g.getProgramParameter(prog, g.LINK_STATUS)) { console.warn('[chroma]', g.getProgramInfoLog(prog)); return false; }
+  chromaProg = {
+    prog,
+    aPos: g.getAttribLocation(prog, 'a_pos'),
+    aUV: g.getAttribLocation(prog, 'a_uv'),
+    uTex: g.getUniformLocation(prog, 'u_tex'),
+    uKey: g.getUniformLocation(prog, 'u_key'),
+  };
+  g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+  g.viewport(0, 0, chromaCanvas.width, chromaCanvas.height);
+  chromaBuf = g.createBuffer();
+  g.bindBuffer(g.ARRAY_BUFFER, chromaBuf);
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array(16), g.DYNAMIC_DRAW);
+  ['bg', 'riku', 'kuri', 'hamtaro'].forEach((k) => {
+    const t = g.createTexture();
+    g.bindTexture(g.TEXTURE_2D, t);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+    chromaTex[k] = t;
+  });
+  chromaGL = g;
+  chromaCtxReady = true;
+  return true;
+}
+function chromaDraw(key, videoEl, keyed, verts) {
+  const g = chromaGL;
+  g.activeTexture(g.TEXTURE0);
+  g.bindTexture(g.TEXTURE_2D, chromaTex[key]);
+  try { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, videoEl); } catch (err) { return; }
+  g.useProgram(chromaProg.prog);
+  g.uniform1i(chromaProg.uTex, 0);
+  g.uniform1f(chromaProg.uKey, keyed ? 1 : 0);
+  g.bindBuffer(g.ARRAY_BUFFER, chromaBuf);
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array(verts), g.DYNAMIC_DRAW);
+  g.enableVertexAttribArray(chromaProg.aPos);
+  g.vertexAttribPointer(chromaProg.aPos, 2, g.FLOAT, false, 16, 0);
+  g.enableVertexAttribArray(chromaProg.aUV);
+  g.vertexAttribPointer(chromaProg.aUV, 2, g.FLOAT, false, 16, 8);
+  g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+}
+
+/* 홈 집 안 터치 이동: 리쿠 좌표(화면 기준 비율) — 발밑 y, 높이 h */
+const rikuWalk = { x: 0.46, y: 0.92, h: 0.50, tx: 0.46, ty: 0.92, th: 0.50, face: 1, walking: false };
+function resetRikuHome() {
+  rikuWalk.x = 0.46; rikuWalk.y = 0.92; rikuWalk.h = 0.50;
+  rikuWalk.tx = 0.46; rikuWalk.ty = 0.92; rikuWalk.th = 0.50;
+  rikuWalk.face = 1; rikuWalk.walking = false;
+}
+function stepRikuWalk(dt) {
+  const dx = rikuWalk.tx - rikuWalk.x;
+  const dist = Math.abs(dx);
+  if (dist > 0.003) {
+    const step = Math.min(dist, 0.34 * dt);
+    rikuWalk.face = dx > 0 ? 1 : -1;
+    rikuWalk.x += Math.sign(dx) * step;
+    rikuWalk.walking = true;
+    rikuWalk.y += (rikuWalk.ty - rikuWalk.y) * Math.min(1, dt * 8);
+    rikuWalk.h += (rikuWalk.th - rikuWalk.h) * Math.min(1, dt * 8);
+  } else {
+    rikuWalk.x = rikuWalk.tx;
+    rikuWalk.y += (rikuWalk.ty - rikuWalk.y) * Math.min(1, dt * 10);
+    rikuWalk.h += (rikuWalk.th - rikuWalk.h) * Math.min(1, dt * 10);
+    rikuWalk.walking = false;
+  }
+}
+function rikuVerts() {
+  const w = rikuWalk;
+  const now = performance.now() / 1000;
+  // 드레스룸(18·19·20): 사진처럼 미리보기 틀 안에 전신이 들어오게 조금 위·작게 그린다
+  if (ui.dressroom && (currentClipKey === '18_wardrobe_preview' || currentClipKey === '19_wardrobe_change' || currentClipKey === '20_wardrobe_done')) {
+    const k = 0.54 / 0.56;
+    const left = 0.50 - 0.50 * k;
+    const top = 0.825 - 0.92 * k;
+    const x0 = left * 2 - 1, x1 = (left + k) * 2 - 1;
+    const y0 = 1 - top * 2, y1 = 1 - (top + k) * 2;
+    return [x0, y0, 0, 0, x0, y1, 0, 1, x1, y0, 1, 0, x1, y1, 1, 1];
+  }
+  if (currentClipKey !== '10_house-interior_idle') return FULL_VERTS;
+  const k = w.h / 0.50;
+  const bob = w.walking ? Math.abs(Math.sin(now * 10)) * 0.012 : 0;
+  const ty = w.y - bob;
+  const left = w.face >= 0 ? w.x - 0.46 * k : w.x - 0.54 * k;
+  const top = ty - 0.92 * k;
+  const x0 = left * 2 - 1, x1 = (left + k) * 2 - 1;
+  const y0 = 1 - top * 2, y1 = 1 - (top + k) * 2;
+  const uL = w.face < 0 ? 1 : 0, uR = w.face < 0 ? 0 : 1;
+  return [x0, y0, uL, 0, x0, y1, uL, 1, x1, y0, uR, 0, x1, y1, uR, 1];
+}
+function chromaLoop(ts) {
+  requestAnimationFrame(chromaLoop);
+  if (!chromaCtxReady || document.hidden) return;
+  const dt = Math.min(0.05, (ts - chromaPrev) / 1000 || 0);
+  chromaPrev = ts;
+  if (ui.tab === 'home' && ui.homePhase === 'interior') {
+    stepRikuWalk(dt);
+    stage.dataset.rikuX = rikuWalk.x.toFixed(3);    // 테스트·검증용 현재 위치
+    stage.dataset.rikuFace = rikuWalk.face < 0 ? 'left' : 'right';
+  }
+  const g = chromaGL;
+  g.viewport(0, 0, chromaCanvas.width, chromaCanvas.height);
+  g.disable(g.BLEND);
+  if (video.readyState >= 2 && video.videoWidth) chromaDraw('bg', video, false, FULL_VERTS);
+  g.enable(g.BLEND);
+  g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
+  if (charRiku.readyState >= 2 && charRiku.videoWidth) chromaDraw('riku', charRiku, true, rikuVerts());
+  if (charKuri.readyState >= 2 && charKuri.videoWidth) chromaDraw('kuri', charKuri, true, FULL_VERTS);
+  if (charHamtaro.readyState >= 2 && charHamtaro.videoWidth) chromaDraw('hamtaro', charHamtaro, true, FULL_VERTS);
 }
 
 function setVideo(clip, nativeLoop) {
-  const src = `media/${clip.file}`;
+  const key = clipKeyOf(clip);
+  const src = bgSrcOf(key);
+  currentClipKey = key;
+  syncCharVideos(true, nativeLoop);
   if (currentSrc === src) {
     video.loop = !!nativeLoop;
     try { video.currentTime = clip.startAt || 0; } catch (err) { /* noop */ }
@@ -692,6 +900,9 @@ function applyOverlays() {
   /* 아침 방송 중에만 보이는 초록 건너뛰기 버튼 */
   skipBtn.hidden = !(on && ui.tab === 'main' && ui.mainPhase === 'broadcast' && !board.open && !ui.celebrating);
 
+  /* 홈 집 안: 바닥 빈 곳 터치 이동용 투명 레이어 (소품 핫스팟보다 아래) */
+  if (interiorTap) interiorTap.hidden = !(on && key === 'home-interior' && !ui.celebrating);
+
   mainMenu.hidden = !(on && ui.tab === 'main' && ui.mainPhase === 'menu' && ui.menuVisible && !board.open && !ui.celebrating);
   mmToday.textContent = `${state.events.length}개`;
   mmTodos.textContent = remainingTodos() > 0 ? `${remainingTodos()}개 남음` : '모두 완료!';
@@ -711,26 +922,47 @@ function renderMailBadge() {
   mailCount.textContent = String(remain);
   const show = on && ui.tab === 'home' && ui.homePhase === 'house' && !board.open && !ui.celebrating && remain > 0;
   mailBadge.hidden = !show;
+  if (boardMailPillText) boardMailPillText.textContent = `남은 할 일 ${remain}개`;
 }
 
-/* ─────────────────────────── 탭 전환 ─────────────────────────── */
+/* ─────────────────────────── 탭 전환 (동물의 숲풍 아이리스 원 전환) ─────────────────────────── */
 
 function setTab(tab) {
   if (!TABS.includes(tab)) return;
-  if (board.open) closeBoard({ silent: true });
-  ui.celebrating = false;
-  ui.tab = tab;
-  $$('.tab').forEach((b) => {
-    const on = b.dataset.tab === tab;
-    b.classList.toggle('is-active', on);
-    b.setAttribute('aria-selected', String(on));
-  });
-  $$('.panel').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
+  if (ui.irisBusy) return;
+  const applyTab = () => {
+    if (board.open) closeBoard({ silent: true });
+    ui.celebrating = false;
+    ui.dressroom = false;
+    ui.dressroomSel = null;
+    ui.tab = tab;
+    $$('.tab').forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    $$('.panel').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
 
-  if (tab === 'main') enterMainTab();
-  else if (tab === 'home') enterHomeTab();
-  else if (tab === 'exercise') enterExerciseTab();
-  else enterStudyTab();
+    if (tab === 'main') enterMainTab();
+    else if (tab === 'home') enterHomeTab();
+    else if (tab === 'exercise') enterExerciseTab();
+    else enterStudyTab();
+  };
+  if (!irisEl || tab === ui.tab) { applyTab(); return; }
+  // 검은 원(아이리스)이 화면 가운데로 오므라들었다가(0.22s) 탭 전환 후 다시 열림(0.26s)
+  ui.irisBusy = true;
+  irisEl.hidden = false;
+  irisEl.style.transition = 'none';
+  irisEl.style.transform = 'translate(-50%, -50%) scale(1.6)';
+  void irisEl.offsetWidth;
+  irisEl.style.transition = 'transform 0.22s ease-in';
+  irisEl.style.transform = 'translate(-50%, -50%) scale(0)';
+  setTimeout(() => {
+    applyTab();
+    irisEl.style.transition = 'transform 0.26s ease-out';
+    irisEl.style.transform = 'translate(-50%, -50%) scale(1.6)';
+    setTimeout(() => { irisEl.hidden = true; ui.irisBusy = false; }, 280);
+  }, 230);
 }
 
 /* ───────── 메인 탭 ───────── */
@@ -825,6 +1057,7 @@ function enterHouse() {
     onClip: (i, id) => {
       if (id === '10') {
         ui.homePhase = 'interior';
+        resetRikuHome();
         applyOverlays();
         showBubble(getInteriorLines());
       }
@@ -834,6 +1067,7 @@ function enterHouse() {
 
 function goInterior() {
   ui.homePhase = 'interior';
+  resetRikuHome();
   applyOverlays();
   player.play(['10'], { loop: true });
   showBubble(getInteriorLines());
@@ -844,9 +1078,12 @@ function previewClip() { return state.outfit === 'mint' ? '20' : '18'; }
 function enterWardrobe() {
   ui.homePhase = 'wardrobe-preview';
   ui.wardrobeSel = state.outfit;
+  ui.dressroom = false;
+  ui.dressroomSel = null;
   applyOverlays();
   player.play([previewClip()], { loop: true });
-  showBubble(getWardrobeLines());
+  // 옷장 진입 장면은 그대로: 안내 문구 말풍선을 터치하면 드레스룸(IMG_4213)으로 들어간다
+  showBubble(getWardrobeLines(), { sticky: true, onTap: openDressroom });
 }
 
 function exitHouse() {
@@ -869,10 +1106,6 @@ function changeOutfit() {
   if (!target) return;
   if (target === state.outfit) {
     showToast(target === 'mint' ? '이미 민트 후드를 입고 있어요!' : '이미 기본 복을 입고 있어요!');
-    ui.homePhase = 'wardrobe-preview';
-    applyOverlays();
-    player.play([previewClip()], { loop: true });
-    showBubble([{ text: target === 'mint' ? '지금 민트 후드를 입고 있어! 다른 옷을 골라 봐!' : '지금 기본 복을 입고 있어! 민트 후드로 갈아입어 볼까?' }]);
     return;
   }
   if (target === 'mint') {
@@ -886,14 +1119,14 @@ function changeOutfit() {
         if (id === '19') {
           ui.homePhase = 'wardrobe-change';
           applyOverlays();
-          showBubble([{ text: '짜잔~ 민트 후드로 갈아입어 볼게!' }]);
         } else if (id === '20') {
           state.outfit = 'mint';
           saveState();
+          syncCharVideos(false, video.loop);
           ui.homePhase = 'wardrobe-done';
           applyOverlays();
           burst('confetti');
-          showBubble([{ text: '완료! 민트 후드로 갈아입었어! 정말 잘 어울려~ 🎉' }], { burstPop: true });
+          showBubble([{ name: '리쿠', text: '완료! 민트 후드로 갈아입었어! 정말 잘 어울려~ 🎉' }], { burstPop: true });
           showToast('민트 후드로 갈아입었어요');
         }
       },
@@ -903,11 +1136,60 @@ function changeOutfit() {
   // 민트 후드 → 기본 복: 돌아가는 전환 클립은 아직 없음 → 미리보기(18)로 바로 전환
   state.outfit = 'default';
   saveState();
+  syncCharVideos(false, video.loop);
   ui.homePhase = 'wardrobe-preview';
   applyOverlays();
   player.play(['18'], { loop: true });
-  showBubble([{ text: '기본 복이야! 기본 복으로 돌아가는 전환 영상은 아직 없어서 미리보기로 바로 보여줄게.' }]);
   showToast('기본 복으로 바꿨어요 (전환 클립은 아직 없어요)');
+}
+
+/* ───────────── 드레스룸 (옷장 — 참조 사진 IMG_4213) ───────────── */
+
+const DR_COLORS = { pink: '#F59CA8', blue: '#8EC9F0', yellow: '#F3DA8A', cyan: '#7FD5DF', lav: '#C7B3E8', green: '#A9D8B0', peach: '#F4B88A' };
+const DR_SHAPES = {
+  shirt: '<path d="M9 7 L13 5 Q16 8 19 5 L23 7 L27 12 L23 15 L22 13 L22 27 L10 27 L10 13 L9 15 L5 12 Z"/>',
+  skirt: '<path d="M11 6 L21 6 L26 26 L6 26 Z"/>',
+  pants: '<path d="M9 6 L23 6 L23 27 L18 27 L16 16 L14 27 L9 27 Z"/>',
+  hat: '<path d="M7 19 Q16 9 25 19 Q16 26 7 19 Z"/><path d="M10 17 Q10 9 16 9 Q22 9 22 17 Z"/>',
+  shoe: '<path d="M6 19 L17 19 L26 15 L26 24 L6 24 Z"/>',
+};
+const DR_ITEMS = [
+  ['shirt', 'pink'], ['skirt', 'blue'], ['pants', 'yellow'],
+  ['skirt', 'cyan'], ['pants', 'pink'], ['hat', 'lav'],
+  ['pants', 'yellow'], ['hat', 'green'], ['hat', 'lav'],
+  ['hat', 'lav'], ['hat', 'yellow'], ['shirt', 'pink'],
+  ['hat', 'lav'], ['shirt', 'peach'], ['skirt', 'cyan'],
+  ['hat', 'green'], ['hat', 'lav'], ['shirt', 'peach'],
+  ['skirt', 'yellow'], ['shirt', 'pink'], ['hat', 'green'],
+  ['pants', 'cyan'], ['hat', 'pink'], ['shirt', 'blue'],
+  ['shirt', 'peach'], ['skirt', 'cyan'], ['pants', 'yellow'],
+  ['pants', 'pink'], ['hat', 'lav'], ['hat', 'yellow'],
+];
+let drBuilt = false;
+function drIconSVG(i) {
+  const [type, color] = DR_ITEMS[i] || DR_ITEMS[0];
+  return `<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="${DR_COLORS[color] || color}" stroke="#6b5b4a" stroke-width="1.1" stroke-linejoin="round">${DR_SHAPES[type] || DR_SHAPES.shirt}</g></svg>`;
+}
+function buildDressroom() {
+  if (drBuilt) return;
+  drBuilt = true;
+  const btn = (i) => `<button type="button" class="dr-item" data-dr-item="${i}" aria-label="옷 아이템 ${i + 1}">${drIconSVG(i)}</button>`;
+  drGridLeft.innerHTML = DR_ITEMS.slice(0, 15).map((_, i) => btn(i)).join('');
+  drGridRight.innerHTML = DR_ITEMS.slice(15).map((_, i) => btn(i + 15)).join('');
+}
+function openDressroom() {
+  if (ui.tab !== 'home' || ui.homePhase.indexOf('wardrobe') !== 0) return;
+  ui.dressroom = true;
+  ui.dressroomSel = null;
+  hideBubble();
+  buildDressroom();
+  applyOverlays();
+  renderWardrobe();
+}
+function closeDressroom() {
+  ui.dressroom = false;
+  ui.dressroomSel = null;
+  if (ui.tab === 'home') goInterior();
 }
 
 /* ───────── 운동 탭 ───────── */
@@ -918,7 +1200,7 @@ function enterExerciseTab() {
     ui.exPhase = 'loop';
     applyOverlays();
     player.play(['12'], { loop: true });
-    showBubble([{ text: '오늘 운동 완료! 정말 멋져!' }]);
+    showBubble([{ name: '리쿠', text: '오늘 운동 완료! 정말 멋져!' }]);
     return;
   }
   askExercise();
@@ -951,7 +1233,7 @@ function exerciseDone(minutes) {
   ui.exPhase = 'loop';
   player.play(['r-exercise', '12'], { loop: true });
   burst('flower');
-  showBubble([{ text: minutes ? `오늘 운동 ${minutes}분 완료! 정말 멋져요!` : '와! 오늘 운동 완료! 정말 멋져요!' }], { burstPop: true });
+  showBubble([{ name: '리쿠', text: minutes ? `오늘 운동 ${minutes}분 완료! 정말 멋져요!` : '와! 오늘 운동 완료! 정말 멋져요!' }], { burstPop: true });
   applyOverlays();   // 말풍선 속 “예!” 버튼 숨김
   showToast(minutes ? '오늘 운동 기록을 저장했어요' : '오늘 운동 완료로 기록했어요');
 }
@@ -1017,7 +1299,7 @@ function toggleStudy(id) {
     player.play(['r-smile', base], { loop: true });
     if (allStudyDone()) {
       burst('applause');
-      showBubble([{ text: '오늘 공부 전부 끝냈어! 정말 대단해! 🎉' }], { burstPop: true });
+      showBubble([{ name: '리쿠', text: '오늘 공부 전부 끝냈어! 정말 대단해! 🎉' }], { burstPop: true });
     }
   } else {
     ui.studyPhase = 'kuri';
@@ -1033,8 +1315,8 @@ function todoNotesHTML(items) {
   if (!items.length) return '<li class="empty">아직 할 일이 없어요. 아래 버튼으로 추가해 보세요.</li>';
   return items.map((t) => `
   <li class="note ${t.done ? 'done' : ''}">
-    <button type="button" class="chk ${t.done ? 'on' : ''}" role="checkbox" aria-checked="${t.done}" aria-label="${esc(t.text)} 완료" data-action="toggle-todo" data-id="${t.id}">${t.done ? '✓' : ''}</button>
     <span class="note-text">${esc(t.text)}</span>
+    <button type="button" class="chk ${t.done ? 'on' : ''}" role="checkbox" aria-checked="${t.done}" aria-label="${esc(t.text)} 완료" data-action="toggle-todo" data-id="${t.id}">${t.done ? '✓' : ''}</button>
   </li>`).join('');
 }
 
@@ -1047,8 +1329,8 @@ function eventNotesHTML(items, listName) {
     if (ev.memo) meta.push(ev.memo);
     return `
   <li class="note ${ev.done ? 'done' : ''}">
-    <button type="button" class="chk ${ev.done ? 'on' : ''}" role="checkbox" aria-checked="${ev.done}" aria-label="${esc(ev.title)} 완료" data-action="toggle-event" data-list="${listName}" data-id="${ev.id}">${ev.done ? '✓' : ''}</button>
     <span class="note-text">${esc(ev.title)}<small>${esc(meta.join(' · '))}</small></span>
+    <button type="button" class="chk ${ev.done ? 'on' : ''}" role="checkbox" aria-checked="${ev.done}" aria-label="${esc(ev.title)} 완료" data-action="toggle-event" data-list="${listName}" data-id="${ev.id}">${ev.done ? '✓' : ''}</button>
   </li>`;
   }).join('');
 }
@@ -1174,7 +1456,7 @@ function renderBoardAll() {
   boardAll.classList.toggle('is-on', allDone);
   boardAll.setAttribute('aria-pressed', String(allDone));
   boardAllBox.textContent = allDone ? '✓' : '';
-  boardAllLabel.textContent = allDone ? '전체 해제' : '전체 선택';
+  boardAllLabel.textContent = allDone ? '전체 해제' : '전체';
   boardAll.disabled = refs.length === 0;
 }
 
@@ -1213,14 +1495,23 @@ function renderBoard() {
   boardTabs.hidden = false;
   if (isMailbox) {
     if (!MAIL_TABS.some((d) => d.key === board.tab)) board.tab = 'today';
+    const now = new Date();
+    const dateLabel = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
+    const tabLabels = { today: dateLabel, weekly: 'weekly', monthly: 'monthly' };
     boardTabs.className = 'board-tabs mail-tabs';
-    boardTabs.innerHTML = MAIL_TABS.map((d) => `<button type="button" class="${board.tab === d.key ? 'is-active' : ''}" data-board-tab="${d.key}" aria-pressed="${board.tab === d.key}"><span class="bt-ico" aria-hidden="true">${d.icon}</span>${d.label}<span class="bt-sub">${d.sub}</span></button>`).join('');
+    boardTabs.innerHTML = MAIL_TABS.map((d) => `<button type="button" class="${board.tab === d.key ? 'is-active' : ''}" data-board-tab="${d.key}" aria-pressed="${board.tab === d.key}"><span class="bt-ico" aria-hidden="true">${d.icon}</span>${tabLabels[d.key] || d.label}<span class="bt-sub">${d.sub}</span></button>`).join('');
     boardList.innerHTML = mailboxHTML();
     boardCount.hidden = true;         // 오늘 남은 개수는 “오늘의 할 일” 머리줄에 표시
     boardAdd.textContent = '＋ 추가';
     boardAdd.hidden = board.tab !== 'today';
+    boardMailPill.hidden = false;
+    boardMailPillText.textContent = `남은 할 일 ${remainingTodos()}개`;
+    boardMailScrolls.hidden = false;
+    setTimeout(updateMailScrollThumb, 0);
   } else {
     boardCount.hidden = false;
+    boardMailPill.hidden = true;
+    boardMailScrolls.hidden = true;
     boardTabs.className = 'board-tabs';
     if (board.tab === 'today') board.tab = 'todos';
     const defs = [
@@ -1314,7 +1605,7 @@ function playTodoClap() {
 }
 
 function playCelebrate() {
-  const line = [{ text: '오늘의 할 일을 모두 끝냈어! 정말 잘했어! 🎉' }];
+  const line = [{ name: '리쿠', text: '오늘의 할 일을 모두 끝냈어! 정말 잘했어! 🎉' }];
   // 축하 클립(08 집 앞 → 16 → 17 광장)은 홈(집 앞)에서만 재생한다.
   // 주민센터(메인) 등 다른 탭에서는 축하 장면을 틀지 않고 말풍선·박수만 보여 준다.
   if (ui.tab !== 'home') {
@@ -1544,50 +1835,27 @@ function renderAccordions() {
 
 function renderWardrobe() {
   const inWardrobe = ui.tab === 'home' && ui.homePhase.indexOf('wardrobe') === 0;
-  wardrobeCard.hidden = !inWardrobe;
+  wardrobeCard.hidden = true;      // 예전 옷 선택 카드는 보여 주지 않는다 → 안내 말풍선 탭 후 드레스룸(IMG_4213)
   const homeHint = $('#homeHint');
   if (homeHint) homeHint.hidden = inWardrobe;
-  if (!inWardrobe) return;
+  const showDr = inWardrobe && ui.dressroom && !board.open && !ui.celebrating && !!state.settings.overlays;
+  dressroomEl.hidden = !showDr;
+  if (!showDr) return;
+  buildDressroom();
   const curName = OUTFIT_NAME[state.outfit] || '기본 복';
-  const sel = ui.wardrobeSel || state.outfit;
-  wdNow.textContent = `지금 입은 옷: ${curName}`;
-  wdOptions.innerHTML = OUTFITS.map((o) => {
-    const isSel = o.ok && o.id === sel;
-    const isCur = o.id === state.outfit;
-    const badge = isCur ? '<span class="wd-badge">입고 있음</span>' : (o.ok ? '' : '<span class="wd-badge wd-badge-soon">준비 중</span>');
-    return `<button type="button" class="wd-opt ${isSel ? 'is-selected' : ''} ${o.ok ? '' : 'is-disabled'}" data-outfit="${o.id}" role="radio" aria-checked="${isSel}" ${o.ok ? '' : 'disabled aria-disabled="true"'}>
-      <span class="wd-thumb wd-thumb-${o.thumb}" aria-hidden="true">${o.emoji}</span>
-      <span class="wd-opt-text"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small>${badge}</span>
-    </button>`;
-  }).join('');
-
+  drPreviewLabel.textContent = `지금 입은 옷: ${curName}`;
   const busy = ui.homePhase === 'wardrobe-change';
-  if (busy) {
-    wdStep.textContent = '갈아입는 중…';
-    wdPrimary.textContent = '갈아입는 중…';
-    wdPrimary.disabled = true;
-    wdPrimary.hidden = false;
-    wdSecondary.hidden = true;
-  } else if (ui.homePhase === 'wardrobe-done') {
-    wdStep.textContent = '완료! 민트 후드로 갈아입었어요 🎉';
-    wdPrimary.textContent = '다시 고르기';
-    wdPrimary.disabled = false;
-    wdPrimary.hidden = false;
-    wdSecondary.textContent = '집 안으로';
-    wdSecondary.hidden = false;
-  } else {
-    wdStep.textContent = sel === state.outfit
-      ? '옷을 고르고 [갈아입기]를 눌러 줘.'
-      : `${OUTFIT_NAME[sel] || ''}(으)로 갈아입을 준비됐어! [갈아입기]를 눌러 줘.`;
-    wdPrimary.textContent = '갈아입기';
-    wdPrimary.disabled = false;
-    wdPrimary.hidden = false;
-    wdSecondary.textContent = '집 안으로';
-    wdSecondary.hidden = false;
-  }
-  let note = '기본 복 · 민트 후드 두 가지만 실제로 갈아입을 수 있어요. 다른 옷은 추가 클립이 필요해요.';
-  if (state.outfit === 'mint') note += ' 기본 복으로 돌아가는 전환 영상은 아직 없어서 미리보기로 바로 보여줘요. 집 안·집 앞 영상은 기본 복 차림만 있어요.';
-  wdNote.textContent = note;
+  drWear.disabled = busy;
+  drWear.textContent = busy ? '갈아입는 중…' : '갈아입기';
+  $$('.dr-tab', drTabs).forEach((b) => {
+    const on = b.dataset.drTab === ui.dressroomTab;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  $$('.dr-item', dressroomEl).forEach((b) => {
+    b.classList.toggle('is-selected', Number(b.dataset.drItem) === ui.dressroomSel);
+  });
+  return;
 }
 
 /* ─────────────────────────── 다이얼로그 공통 ─────────────────────────── */
@@ -1878,7 +2146,7 @@ studyResetBtn.addEventListener('click', () => {
 /* 메인: 버튼들 */
 $('#mainAddBtn').addEventListener('click', () => openItemDialog({ mode: 'add', kind: 'today' }));
 
-/* 옷장 카드 버튼 */
+/* 옷장 카드 버튼 (예전 카드 — 숨김 상태, 드레스룸 버튼은 아래 별도 핸들러) */
 wdOptions.addEventListener('click', () => { /* 위임 핸들러가 처리 */ });
 wdPrimary.addEventListener('click', () => {
   if (ui.homePhase === 'wardrobe-done') {
@@ -1886,7 +2154,7 @@ wdPrimary.addEventListener('click', () => {
     ui.wardrobeSel = state.outfit;
     applyOverlays();
     player.play([previewClip()], { loop: true });
-    showBubble(getWardrobeLines());
+    showBubble(getWardrobeLines(), { sticky: true, onTap: openDressroom });
     return;
   }
   if (ui.homePhase === 'wardrobe-preview') changeOutfit();
@@ -1895,6 +2163,78 @@ wdSecondary.addEventListener('click', () => {
   if (ui.tab !== 'home') return;
   goInterior();
 });
+
+/* 드레스룸: 상의/하의/모자/신발 탭 · 아이템 그리드 · 돌아가기/갈아입기 */
+drTabs.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-dr-tab]');
+  if (!t) return;
+  ui.dressroomTab = t.dataset.drTab;
+  $$('.dr-tab', drTabs).forEach((b) => {
+    const on = b === t;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+});
+dressroomEl.addEventListener('click', (e) => {
+  const it = e.target.closest('[data-dr-item]');
+  if (!it) return;
+  const idx = Number(it.dataset.drItem);
+  if (ui.dressroomSel === idx) {
+    ui.dressroomSel = null;
+    ui.wardrobeSel = state.outfit;
+  } else {
+    ui.dressroomSel = idx;
+    // 실제 클립이 있는 두 벌(기본 복/민트 후드)만 오가므로, 아이템을 고르면 지금과 다른 옷으로 선택됨
+    ui.wardrobeSel = state.outfit === 'mint' ? 'default' : 'mint';
+  }
+  renderWardrobe();
+});
+drBack.addEventListener('click', closeDressroom);
+drWear.addEventListener('click', () => {
+  if (ui.homePhase === 'wardrobe-change') return;
+  if (ui.homePhase === 'wardrobe-done') {
+    ui.homePhase = 'wardrobe-preview';
+    ui.wardrobeSel = state.outfit;
+    ui.dressroom = false;
+    ui.dressroomSel = null;
+    applyOverlays();
+    player.play([previewClip()], { loop: true });
+    showBubble(getWardrobeLines(), { sticky: true, onTap: openDressroom });
+    return;
+  }
+  if (ui.homePhase === 'wardrobe-preview') changeOutfit();
+});
+
+/* 우체통 할 일 패널: 왼쪽 위/아래 화살표 스크롤 + 금색 스크롤 핸들 */
+function updateMailScrollThumb() {
+  if (!mailScrollThumb) return;
+  const max = boardList.scrollHeight - boardList.clientHeight;
+  const ratio = max > 0 ? Math.max(0, Math.min(1, boardList.scrollTop / max)) : 0;
+  mailScrollThumb.style.top = `${(ratio * 72).toFixed(1)}%`;
+  mailScrollThumb.style.opacity = max > 0 ? '1' : '0.35';
+}
+mailScrollUp.addEventListener('click', () => boardList.scrollBy({ top: -Math.max(40, boardList.clientHeight * 0.6), behavior: 'smooth' }));
+mailScrollDown.addEventListener('click', () => boardList.scrollBy({ top: Math.max(40, boardList.clientHeight * 0.6), behavior: 'smooth' }));
+boardList.addEventListener('scroll', updateMailScrollThumb);
+
+/* 홈 집 안: 바닥 빈 곳을 터치하면 리쿠가 그 자리로 걸어간다 (좌우 반전 + 살짝 걷는 움직임) */
+if (interiorTap) {
+  interiorTap.addEventListener('click', (e) => {
+    if (ui.tab !== 'home' || ui.homePhase !== 'interior') return;
+    const sr = stage.getBoundingClientRect();
+    const sw = stage.clientWidth || sr.width;
+    const sh = stage.clientHeight || sr.height;
+    const nx = (e.clientX - (sr.left + stage.clientLeft)) / sw;
+    const ny = (e.clientY - (sr.top + stage.clientTop)) / sh;
+    const tx = Math.max(0.16, Math.min(0.86, nx));
+    const ty = Math.max(0.72, Math.min(0.94, ny));
+    const th = 0.46 + ((ty - 0.72) / 0.22) * 0.10;   // 뒤쪽(작은 y)일수록 작게
+    rikuWalk.tx = tx; rikuWalk.ty = ty; rikuWalk.th = th;
+  });
+}
+
+/* v3 레이어 합성 시작 */
+if (initChroma()) requestAnimationFrame(chromaLoop);
 
 /* 상단: 오버레이 토글 */
 overlayToggle.addEventListener('click', () => {
@@ -1917,6 +2257,8 @@ $('#resetDemo').addEventListener('click', () => {
   ui.exPhase = 'loop';
   ui.studyPhase = 'kuri';
   ui.wardrobeSel = null;
+  ui.dressroom = false;
+  ui.dressroomSel = null;
   ui.celebrating = false;
   ui.open = { todayEvents: true, todos: false, weekEvents: false };
   if (board.open) closeBoard({ silent: true });

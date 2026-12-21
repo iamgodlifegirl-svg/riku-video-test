@@ -30,6 +30,13 @@
       <video id="bgVideo" class="bg-video" muted playsinline autoplay preload="auto"
              disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback"
              aria-label="배경 모션 영상"></video>
+      <!-- v3 레이어 합성: 빈 배경(bgVideo) + 마젠타 크로마키 캐릭터를 WebGL 캔버스에 합성 -->
+      <canvas class="chroma-canvas" id="chromaCanvas" width="960" height="540" aria-hidden="true"></canvas>
+      <video id="charRiku" class="char-layer" muted playsinline loop preload="auto" aria-hidden="true"></video>
+      <video id="charKuri" class="char-layer" muted playsinline loop preload="auto" aria-hidden="true"></video>
+      <video id="charHamtaro" class="char-layer" muted playsinline loop preload="auto" aria-hidden="true"></video>
+      <!-- 홈 집 안: 바닥 빈 곳을 터치하면 리쿠가 그리로 걸어감 (소품 핫스팟보다 아래 z-index) -->
+      <div class="interior-tap" id="interiorTap" hidden aria-hidden="true"></div>
 
       <!-- 디데이 · 카운트다운 · 시계 -->
       <div class="chrome" id="chrome">
@@ -43,14 +50,37 @@
         </div>
       </div>
 
-      <!-- 말풍선: 이름표 없는 speech-bubble.png를 박스에 맞춰 늘려 배경으로 쓰고 그 안에 글자 -->
-      <button class="bubble" id="bubble" type="button" hidden aria-label="말풍선 — 탭하면 다음 대사">
+      <!-- 말풍선: 뮤즈 디자인 PNG(speech-bubble-nametag.png / speech-bubble.png)를 원본 비율(1200:340) 그대로 배경으로 그 안에 글자. 왼쪽 위 노란 알약 이름표(#bubbleName)에 말하는 상대 이름(리쿠/쿠리)이 들어감 -->
+      <button class="bubble" id="bubble" type="button" data-variant="nametag" data-size="wide" hidden aria-label="말풍선 — 탭하면 다음 대사">
+        <span class="bubble-name" id="bubbleName">리쿠</span>
         <span class="bubble-text" id="bubbleText"><span class="bubble-inner" id="bubbleInner"></span></span>
         <span class="bubble-next" id="bubbleNext" aria-hidden="true">▾</span>
       </button>
 
-      <!-- 운동 말풍선 안에 들어가는 "예!" 버튼 (말풍선 박스 위 오른쪽에 겹쳐 놓음) -->
+      <!-- 운동 질문 말풍선 안 오른쪽에 들어가는 "예!" 버튼 (말풍선이 <button>이라 안에 버튼을 둘 수 없어 말풍선 박스 위에 겹쳐 놓음) -->
       <button class="ex-yes" id="exYesBtn" type="button" hidden>예!</button>
+
+      <!-- 드레스룸 (옷장 안내 말풍선을 탭하면 열림) — 참조 사진 IMG_4213 -->
+      <div class="dressroom" id="dressroom" hidden role="dialog" aria-label="드레스룸">
+        <div class="dr-top">
+          <span class="dr-title">드레스룸</span>
+          <div class="dr-tabs" id="drTabs" role="tablist" aria-label="옷 종류">
+            <button type="button" class="dr-tab is-active" data-dr-tab="top" role="tab" aria-selected="true">상의</button>
+            <button type="button" class="dr-tab" data-dr-tab="bottom" role="tab" aria-selected="false">하의</button>
+            <button type="button" class="dr-tab" data-dr-tab="hat" role="tab" aria-selected="false">모자</button>
+            <button type="button" class="dr-tab" data-dr-tab="shoes" role="tab" aria-selected="false">신발</button>
+          </div>
+        </div>
+        <div class="dr-body">
+          <div class="dr-grid dr-grid-left" id="drGridLeft"></div>
+          <div class="dr-center"><div class="dr-preview" id="drPreview"><span class="dr-preview-label" id="drPreviewLabel">지금 입은 옷: 기본 복</span></div></div>
+          <div class="dr-grid dr-grid-right" id="drGridRight"></div>
+        </div>
+        <div class="dr-foot">
+          <button type="button" class="dr-btn dr-back" id="drBack">돌아가기</button>
+          <button type="button" class="dr-btn dr-wear" id="drWear">갈아입기</button>
+        </div>
+      </div>
 
       <!-- 탭 영역(투명 핫스팟) — 글자 라벨 없이 누를 수만 있음 -->
       <button class="hotspot hs-mailbox" data-hot="mailbox" type="button" hidden aria-label="우체통 — 집 게시판 열기"></button>
@@ -78,21 +108,29 @@
 
       <!-- 게시판 (우체통 · 브리핑) -->
       <div class="board" id="board" hidden>
+        <!-- 우체통 할 일 패널: 왼쪽 위 파란 알약 "남은 할 일 N개" (참조 사진 IMG_4212) -->
+        <div class="board-mailpill" id="boardMailPill" hidden><span class="bmp-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11Zm2.1.1L12 11.9l6.9-5.3H5.1ZM5 8.5v9c0 .3.2.5.5.5h13c.3 0 .5-.2.5-.5v-9l-6.5 5a1 1 0 0 1-1.2 0L5 8.5Z"/></svg></span><span id="boardMailPillText">남은 할 일 0개</span></div>
         <div class="board-paper">
+          <span class="board-nametag" id="boardNametag" aria-hidden="true">리쿠</span>
           <div class="board-head">
-            <span class="board-pin" aria-hidden="true">📌</span>
             <h3 class="board-title" id="boardTitle">오늘의 할 일 게시판</h3>
             <span class="board-count" id="boardCount"></span>
             <button class="board-add" id="boardAdd" type="button">＋ 할 일 추가</button>
-            <button class="board-all" id="boardAll" type="button" aria-pressed="false" hidden><span class="all-box" id="boardAllBox" aria-hidden="true"></span><span id="boardAllLabel">전체 선택</span></button>
+            <button class="board-all" id="boardAll" type="button" aria-pressed="false" hidden><span class="all-box" id="boardAllBox" aria-hidden="true"></span><span id="boardAllLabel">전체</span></button>
             <button class="board-close" id="boardClose" type="button" aria-label="게시판 닫기">✕</button>
           </div>
           <div class="board-tabs" id="boardTabs" hidden></div>
+          <div class="board-mailscrolls" id="boardMailScrolls" hidden>
+            <button type="button" class="ms-btn" id="mailScrollUp" aria-label="위로 스크롤">▲</button>
+            <span class="ms-track" aria-hidden="true"><span class="ms-thumb" id="mailScrollThumb"></span></span>
+            <button type="button" class="ms-btn" id="mailScrollDown" aria-label="아래로 스크롤">▼</button>
+          </div>
           <ul class="board-list" id="boardList"></ul>
           <div class="board-foot" id="boardFoot" hidden><button class="board-back" id="boardBack" type="button">뒤로</button></div>
         </div>
       </div>
 
+      <div class="iris" id="iris" hidden aria-hidden="true"></div>
       <div class="burst-layer" id="burstLayer" aria-hidden="true"></div>
       <button class="tap-play" id="tapPlay" type="button" hidden>▶ 탭해서 재생</button>
     </div>
