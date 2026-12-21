@@ -20,6 +20,8 @@
 const STORAGE_KEY = 'riku-forest-web-test/v2';
 const TABS = ['main', 'home', 'exercise', 'study'];
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+/* 브리핑 메뉴 버튼 제목 기본값 — 연필 버튼으로 편집한 값은 state.menuLabels에 저장된다 */
+const MENU_DEFAULT_LABELS = ['오늘의 일정', '오늘의 할 일', '이번 주 일정'];
 
 /* 클립 정의 — work/riku-clips-clean/riku-forest-clips-clean 의 깨끗한 클립 그대로.
  *  startAt: 클립 첫 프레임(장면 전환 잔상)을 건너뛰기 위한 시작 오프셋(초) */
@@ -134,6 +136,8 @@ function buildSeedState() {
     exercise: {},
     /* 지금 입고 있는 옷: 'default' | 'mint' */
     outfit: 'default',
+    /* 브리핑 메뉴 버튼 제목 (연필로 편집, 기본값은 지금 문구) */
+    menuLabels: MENU_DEFAULT_LABELS.slice(),
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -150,6 +154,12 @@ function loadState() {
     ['events', 'weekEvents', 'todos', 'study'].forEach((k) => { if (!Array.isArray(st[k])) st[k] = seed[k]; });
     if (!st.exercise || typeof st.exercise !== 'object') st.exercise = {};
     if (!OUTFIT_NAME[st.outfit]) st.outfit = 'default';
+    // 메뉴 글자: 3개 문자열이 아니면 기본값으로 채움 (빈 문자열은 해당 기본값으로)
+    const ml = Array.isArray(st.menuLabels) ? st.menuLabels : [];
+    st.menuLabels = MENU_DEFAULT_LABELS.map((d, i) => {
+      const v = typeof ml[i] === 'string' ? ml[i].replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+      return v || d;
+    });
     st.settings.overlays = st.settings.overlays !== false;
     // 이전 저장분 호환: 할 일에 날짜가 없으면 오늘로
     st.todos.forEach((t) => { if (!t.date) t.date = todayKey(); });
@@ -194,6 +204,8 @@ const ui = {
   dressroomTab: 'top',
   dressroomSel: null,
   irisBusy: false,
+  menuEditing: false,          // 브리핑 메뉴 글자 편집 중(연필 버튼으로 시작/완료)
+  menuLabelsBackup: null,
   celebrating: false,
   open: { todayEvents: true, todos: false, weekEvents: false },
 };
@@ -221,6 +233,7 @@ const clockTime = $('#clockTime');
 const clockDate = $('#clockDate');
 const skipBtn = $('#skipBtn');
 const mainMenu = $('#mainMenu');
+const menuEditBtn = $('#menuEdit');
 const mmToday = $('#mmToday');
 const mmTodos = $('#mmTodos');
 const mmWeek = $('#mmWeek');
@@ -926,6 +939,8 @@ function applyOverlays() {
   if (interiorTap) interiorTap.hidden = true;   // 원본 클립 우선: v3 배경이 원본과 달라 집 안 터치 이동은 쓰지 않음
 
   mainMenu.hidden = !(on && ui.tab === 'main' && ui.mainPhase === 'menu' && ui.menuVisible && !board.open && !ui.celebrating);
+  if (mainMenu.hidden && ui.menuEditing) endMenuEdit(true);
+  renderMenuLabels();
   mmToday.textContent = `${state.events.length}개`;
   mmTodos.textContent = remainingTodos() > 0 ? `${remainingTodos()}개 남음` : '모두 완료!';
   mmWeek.textContent = `${state.weekEvents.filter((e) => inThisWeek(e.date)).length}개`;
@@ -949,30 +964,47 @@ function renderMailBadge() {
 
 /* ─────────────────────────── 탭 전환 (동물의 숲풍 아이리스 원 전환) ─────────────────────────── */
 
-/* 검은 원(아이리스) 닫힘(0.22s) → 가운데 동작(fn) → 열림(0.26s). 탭 전환·집 입장/퇴장 공통 */
+/* 검은 원(아이리스) 닫힘(300ms) → 완전히 덮인 채 짧은 홀드(80ms) + 가운데 동작(fn) → 열림(320ms). 총 700ms. 탭 전환·집 입장/퇴장 공통
+   - 원본 녹화(work/iris-src/orig-iris.mp4)는 닫힘 ~0.55s·홀드 ~0.23s·열림 0.6s 이상으로 너무 느리고,
+     이전 0.19s/0.21s(총 0.4s)는 급작스러워서 그 사이의 부드러운 속도로 조정. easing은 대칭 ease-in-out.
+   - 애니메이션하는 속성은 width%(140%↔0%): 원소 박스가 가운데 투명 원, 바깥 검은 box-shadow가 마스크다.
+     transform: scale()을 쓰면 box-shadow 두께까지 함께 줄어들어 원이 작을 때(scale<~0.08) 화면 모서리가 다시 열리고
+     완전히 닫힌 상태(width 0%)에서는 화면이 전혀 덮이지 않으므로 width%를 쓴다. */
+const IRIS_OPEN_WIDTH = '140%';
+const IRIS_CLOSE_MS = 300;
+const IRIS_HOLD_MS = 80;
+const IRIS_OPEN_MS = 320;
+const IRIS_EASE = 'cubic-bezier(0.45, 0, 0.55, 1)';
 function runWithIris(fn) {
   if (ui.irisBusy) return;
   if (!irisEl || !irisEl.animate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { fn(); return; }
   ui.irisBusy = true;
-  irisEl.hidden = false;
   irisEl.style.transition = 'none';
-  // 원본 녹화(work/iris-src/orig-iris.mp4)처럼 가운데 원으로 빠르게 닫힘(0.19s) → 장면 전환 → 원으로 열림(0.21s), 총 0.4s (transform만 사용)
+  irisEl.style.width = IRIS_OPEN_WIDTH;
+  irisEl.hidden = false;
+  // 1) 닫힘: 가운데 투명 원이 줄어들며 바깥 box-shadow(검은색)가 가장자리부터 화면을 덮음
   const close = irisEl.animate([
-    { transform: 'translate(-50%, -50%) scale(1.6)' },
-    { transform: 'translate(-50%, -50%) scale(0)' },
-  ], { duration: 190, easing: 'cubic-bezier(0.45, 0, 0.85, 1)', fill: 'forwards' });
+    { width: IRIS_OPEN_WIDTH, offset: 0, easing: IRIS_EASE },
+    { width: '0%', offset: 1 },
+  ], { duration: IRIS_CLOSE_MS, fill: 'forwards' });
+  close.id = 'iris-close';
   close.onfinish = () => {
+    // 2) 완전히 검게 덮인 상태(fill: forwards = width 0%)에서 장면 전환
     fn();
-    const open = irisEl.animate([
-      { transform: 'translate(-50%, -50%) scale(0)' },
-      { transform: 'translate(-50%, -50%) scale(1.6)' },
-    ], { duration: 210, easing: 'cubic-bezier(0.15, 0, 0.35, 1)', fill: 'forwards' });
-    open.onfinish = () => {
-      try { close.cancel(); open.cancel(); } catch (err) { /* noop */ }
-      irisEl.style.transform = 'translate(-50%, -50%) scale(1.6)';
-      irisEl.hidden = true;
-      ui.irisBusy = false;
-    };
+    // 3) 짧은 홀드(새 장면이 그려질 시간) 뒤 열림
+    setTimeout(() => {
+      const open = irisEl.animate([
+        { width: '0%', offset: 0, easing: IRIS_EASE },
+        { width: IRIS_OPEN_WIDTH, offset: 1 },
+      ], { duration: IRIS_OPEN_MS, fill: 'forwards' });
+      open.id = 'iris-open';
+      open.onfinish = () => {
+        try { close.cancel(); open.cancel(); } catch (err) { /* noop */ }
+        irisEl.style.width = IRIS_OPEN_WIDTH;
+        irisEl.hidden = true;
+        ui.irisBusy = false;
+      };
+    }, IRIS_HOLD_MS);
   };
 }
 
@@ -1076,6 +1108,97 @@ function openBriefing(tabKey) {
     },
   });
 }
+
+/* ───────── 브리핑 메뉴 글자 편집(연필 버튼) ─────────
+   왼쪽 위 연필을 누르면 세 버튼 제목(b)이 그 자리에서 contenteditable 로 바뀌고 연필은 체크(완료)로 바뀜.
+   완료(체크·Enter) → 정리된 글자를 state.menuLabels에 저장(localStorage) / Escape → 직전 값 복원.
+   긴 글자는 말줄임 대신 글자 크기를 단계적으로 줄여 버튼 안에 전체가 보이게 한다. */
+function fitMenuLabel(el) {
+  el.style.fontSize = '';
+  if (!mainMenu || mainMenu.hidden) return;
+  const cs = getComputedStyle(el);
+  const avail = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  if (!(avail > 0)) return;
+  const textWidth = () => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+  let fs = parseFloat(cs.fontSize) || 12.5;
+  let guard = 0;
+  while (textWidth() > avail && fs > 7.5 && guard < 30) { fs -= 0.5; el.style.fontSize = `${fs}px`; guard++; }
+}
+function menuLabelEls() { return $$('.main-menu .menu-btn b'); }
+function renderMenuLabels() {
+  menuLabelEls().forEach((el, i) => {
+    if (!ui.menuEditing) el.textContent = (state.menuLabels && state.menuLabels[i]) || MENU_DEFAULT_LABELS[i];
+    fitMenuLabel(el);
+  });
+}
+function setMenuEditUI(on) {
+  mainMenu.classList.toggle('is-editing', on);
+  if (menuEditBtn) {
+    menuEditBtn.setAttribute('aria-label', on ? '메뉴 글자 편집 완료' : '메뉴 글자 편집');
+    menuEditBtn.setAttribute('aria-pressed', String(on));
+  }
+}
+function startMenuEdit() {
+  if (ui.menuEditing) return;
+  ui.menuEditing = true;
+  ui.menuLabelsBackup = (state.menuLabels || MENU_DEFAULT_LABELS).slice();
+  setMenuEditUI(true);
+  menuLabelEls().forEach((el, i) => {
+    el.textContent = (state.menuLabels && state.menuLabels[i]) || MENU_DEFAULT_LABELS[i];
+    el.setAttribute('contenteditable', 'true');
+    el.setAttribute('spellcheck', 'false');
+    el.setAttribute('role', 'textbox');
+    el.setAttribute('aria-label', `메뉴 ${i + 1} 글자`);
+  });
+}
+function endMenuEdit(commit) {
+  if (!ui.menuEditing) return;
+  const els = menuLabelEls();
+  const backup = ui.menuLabelsBackup || MENU_DEFAULT_LABELS.slice();
+  const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+  const next = els.map((el, i) => {
+    const v = commit ? clean(el.textContent) : '';
+    return v || backup[i] || MENU_DEFAULT_LABELS[i];
+  });
+  els.forEach((el, i) => {
+    el.removeAttribute('contenteditable');
+    el.removeAttribute('spellcheck');
+    el.removeAttribute('role');
+    el.removeAttribute('aria-label');
+    try { el.blur(); } catch (err) { /* noop */ }
+    el.textContent = next[i];
+  });
+  ui.menuEditing = false;
+  ui.menuLabelsBackup = null;
+  setMenuEditUI(false);
+  if (commit) {
+    const changed = next.some((v, i) => v !== ((state.menuLabels && state.menuLabels[i]) || MENU_DEFAULT_LABELS[i]));
+    state.menuLabels = next;
+    saveState();
+    if (changed) showToast('메뉴 글자를 저장했어요');
+  }
+  renderMenuLabels();
+}
+if (menuEditBtn) {
+  menuEditBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (ui.menuEditing) endMenuEdit(true);
+    else startMenuEdit();
+  });
+}
+mainMenu.addEventListener('keydown', (e) => {
+  if (!ui.menuEditing) return;
+  const b = e.target && e.target.closest ? e.target.closest('.menu-btn b') : null;
+  if (!b) return;
+  if (e.key === 'Enter') { e.preventDefault(); endMenuEdit(true); }
+  else if (e.key === 'Escape') { e.preventDefault(); endMenuEdit(false); }
+});
+mainMenu.addEventListener('beforeinput', (e) => {
+  if (!ui.menuEditing) return;
+  // 한 줄 제목이므로 줄바꿈 입력은 막는다 (Enter는 keydown에서 확정 처리)
+  if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') e.preventDefault();
+});
 
 /* ───────── 홈 탭 ───────── */
 
@@ -1247,6 +1370,7 @@ function openDressroom() {
   buildDressroom();
   applyOverlays();
   renderWardrobe();
+  syncDrCanvasSize();
 }
 function closeDressroom() {
   ui.dressroom = false;
@@ -1922,6 +2046,22 @@ function renderAccordions() {
 const drCanvas = $('#drCanvas');
 const drChar = $('#drChar');
 let drGL = null, drReady = false, drProg = null, drBuf = null, drTex = null;
+/* 캔버스 백킹 스토어를 실제 표시 크기(미리보기 틀 크기 × DPR)에 맞춘다.
+   고정 360×420 백킹 스토어를 CSS로 늘리면 틀 비율에 따라 가로/세로 배율이 달라져 리쿠가 찌그러진다.
+   표시 크기가 바뀌는 시점(드레스룸 열기·resize·orientationchange)에만 호출하고, 렌더 루프에서는 부르지 않는다. */
+function syncDrCanvasSize() {
+  if (!drCanvas) return;
+  const r = drCanvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (drCanvas.width !== w || drCanvas.height !== h) {
+    drCanvas.width = w;
+    drCanvas.height = h;
+    // 크기가 바뀌면 WebGL 뷰포트도 다음 드로우 전에 새 크기로 (drLoop에서도 매 프레임 설정)
+    if (drGL) drGL.viewport(0, 0, w, h);
+  }
+}
 function initDrChroma() {
   if (drReady) return true;
   if (!drCanvas) return false;
@@ -1993,7 +2133,9 @@ function drState() {
 function drVerts() {
   const W = drCanvas.width, H = drCanvas.height;
   const CX = 0.50, FEET = 0.83, CH = 0.50;      // 레이어 v2 캐릭터: 중심 x 50%, 발밑 83%, 높이 50%
-  let desiredH = 0.78 * H;
+  const CHAR_SCALE = 0.90;                      // 가로세로 비율은 그대로, 전체 크기만 90%로 줄임 (발이 하단 버튼 바에 가리지 않게)
+  const FEET_Y = 0.78;                          // 발밑을 캔버스 높이의 78%에 (기존 0.88 → 위로 10% 올림)
+  let desiredH = 0.78 * H * CHAR_SCALE;
   let flip = false;
   const anim = drState();
   if (anim === 'spin') {
@@ -2009,7 +2151,7 @@ function drVerts() {
   const k = desiredH / (CH * 540);
   const fw = 960 * k, fh = 540 * k;
   const left = 0.5 * W - CX * fw;
-  const top = 0.88 * H - FEET * fh;
+  const top = FEET_Y * H - FEET * fh;
   const x0 = (left / W) * 2 - 1, x1 = ((left + fw) / W) * 2 - 1;
   const y0 = 1 - (top / H) * 2, y1 = 1 - ((top + fh) / H) * 2;
   const uL = flip ? 1 : 0, uR = flip ? 0 : 1;
@@ -2056,6 +2198,7 @@ function renderWardrobe() {
   dressroomEl.hidden = !showDr;
   syncDressroomChar();
   if (!showDr) return;
+  syncDrCanvasSize();
   buildDressroom();
   const curName = OUTFIT_NAME[state.outfit] || '기본 복';
   drPreviewLabel.textContent = `지금 입은 옷: ${curName}`;
@@ -2255,7 +2398,11 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (t.dataset.boardTab) { board.tab = t.dataset.boardTab; renderBoard(); return; }
-  if (t.dataset.menuTab) { openBriefing(t.dataset.menuTab); return; }
+  if (t.dataset.menuTab) {
+    // 편집 중에는 버튼 탭으로 화면이 넘어가지 않고 해당 글자만 편집한다
+    if (ui.menuEditing) { const b = t.querySelector('b'); if (b) { try { b.focus(); } catch (err) { /* noop */ } } e.preventDefault(); return; }
+    openBriefing(t.dataset.menuTab); return;
+  }
   if (t.dataset.outfit) {
     if (t.disabled) return;
     if (ui.homePhase !== 'wardrobe-preview') return;
@@ -2507,8 +2654,8 @@ function updateStageScale() {
   if (bub.full && !bub.typing) fitBubble();
 }
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updateStageScale).observe(stage);
-window.addEventListener('resize', updateStageScale);
-window.addEventListener('orientationchange', () => setTimeout(updateStageScale, 250));
+window.addEventListener('resize', () => { updateStageScale(); syncDrCanvasSize(); renderMenuLabels(); });
+window.addEventListener('orientationchange', () => setTimeout(() => { updateStageScale(); syncDrCanvasSize(); renderMenuLabels(); }, 250));
 
 /* ─────────────────────────── 대기 중 리액션 (홈=wave, 메인=music-note) ─────────────────────────── */
 
