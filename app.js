@@ -37,8 +37,8 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
    · 한 번 보면 sessionStorage(riku-opening-seen=1)로 기억해 같은 세션 재방문에서는 건너뛴다.
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
-const OPENING_SRC = 'media/opening/opening-basic.mp4?v=798b48d8';
-const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=798b48d8';
+const OPENING_SRC = 'media/opening/opening-basic.mp4?v=f03a7a40';
+const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=f03a7a40';
 const OPENING_KEY = 'riku-opening-seen';
 const OPENING_CROSS_SEC = 0.62;    // 영상 끝나기 이만큼 전에 아래 통합 아침 방송(01u)을 시작하고 오프닝을 fade-out(크로스페이드)
 const OPENING_FADE_MS = 420;       // 자연 전환 fade-out (styles.css .opening transition 0.42s 와 맞춤)
@@ -445,6 +445,7 @@ function refreshBubbleVisibility() {
 function clearBubbleTimers() { clearTimeout(bub.timer); clearTimeout(bub.autoTimer); }
 
 function hideBubble() {
+  stopBroadcastSync();               // 아침 방송 자동 넘김·영상 싱크 정리(탭 전환·건너뛰기·게시판/메뉴 열기 등)
   clearBubbleTimers();
   bub.lines = []; bub.typing = false; bub.full = '';
   bub.loop = false; bub.sticky = false; bub.noNext = false; bub.inlineBtn = false; bub.onEnd = null; bub.onTap = null;
@@ -483,6 +484,7 @@ function fitBubble() {
 
 function showBubble(lines, opts = {}) {
   const list = (lines || []).filter((l) => l && (typeof l.text === 'function' || l.text));
+  stopBroadcastSync();               // 다른 말풍선이 뜨면 아침 방송 자동 싱크는 멈춘다(방송 체인은 아래에서 다시 시작)
   clearBubbleTimers();
   bub.onEnd = null; bub.onTap = null;
   if (!list.length) { hideBubble(); return; }
@@ -540,13 +542,21 @@ function finishTyping() {
   if (bub.sticky) return;               // 탭할 때까지 그대로 (자동 넘김/사라짐 없음)
   const multi = bub.lines.length > 1;
   if (multi) {
-    bub.autoTimer = setTimeout(nextLine, 5000);
+    // 줄마다 autoMs(자동 넘김 시간)가 있으면 그 시간 뒤 다음 줄로 — 0이면 타이머 없음(외부에서 넘김: 아침 방송 영상 싱크)
+    const waitMs = bubbleAutoMs(bub.lines[bub.idx]);
+    if (waitMs > 0) bub.autoTimer = setTimeout(nextLine, waitMs);
   } else if (bub.loop) {
     bub.autoTimer = setTimeout(nextLine, 6500);
   } else {
     // 한 번 읽고 넘기는 대사: 다 읽으면 잠시 뒤 말풍선을 치워 영상/핫스팟을 가리지 않게
     bub.autoTimer = setTimeout(() => { if (!bub.typing) hideBubble(); }, 7000);
   }
+}
+
+function bubbleAutoMs(line) {
+  if (!line || line.autoMs == null) return 5000;
+  const v = typeof line.autoMs === 'function' ? Number(line.autoMs()) : Number(line.autoMs);
+  return Number.isFinite(v) ? Math.max(0, v) : 5000;
 }
 
 function nextLine() {
@@ -586,31 +596,45 @@ const BROADCAST_CLOSINGS = [
   '오늘 일정이랑 할 일, 같이 확인해 보자!',
   '준비됐으면 메뉴에서 골라 줘!',
 ];
-/* 통합 아침 방송(01u) 구간 경계(초) */
-const BROADCAST_CLAP_AT = 17.65;   // 말하기 끝 → 박수 시작
-const BROADCAST_MENU_AT = 22.30;   // 박수 끝 → 메뉴 등장(03 구간) 시작
+/* 통합 아침 방송(01u) 구간 경계(초) — 2026-12-21 도아 님 지시:
+   "여기서부터 말한 순서랑 영상 싱크 맞춰야돼 말풍선 가만히 냅둬도 자동으로 넘어가게" */
+const BROADCAST_UNIFIED_FILE = '01_broadcast-unified.mp4';
+const BROADCAST_LINE_2_AT = 5.80;   // 말하기 ① 인사 → ② 일정 안내
+const BROADCAST_LINE_3_AT = 11.70;  // 말하기 ② 일정 → ③ 할 일
+const BROADCAST_CLAP_AT = 17.65;    // 말하기 끝 → 박수 시작(④ 마무리)
+const BROADCAST_MENU_AT = 22.30;    // 박수 끝 → 메뉴 등장(03 구간) 시작
+const BROADCAST_END_AT = 25.29;     // 01u 전체 길이(초) — 영상 duration 을 우선 사용
+/* 영상이 흐르지 않을 때(자동재생 차단 등) 각 줄이 넘어가는 시각 — 체인 시작 기준 누적(ms).
+   ①→② 5.80s · ②→③ 11.70s · ③→④ 17.65s · ④→메뉴 25.29s */
+const BROADCAST_LINE_END_MS = [5800, 11700, 17650, 25290];
+const BROADCAST_SYNC_MARGIN_MS = 150;    // 영상 시각 기준 타이머가 경계 직후에 오도록 하는 여유
+const BROADCAST_FALLBACK_MIN_MS = 250;   // 예비 타이머 최소 간격
 function pickOne(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function getBroadcastLines() {
   const greet = pickOne(BROADCAST_GREETINGS);
   const closing = pickOne(BROADCAST_CLOSINGS);
+  // autoMs: 0 — 말풍선 자체 자동 넘김 타이머는 끄고, broadcastSync 가 01u 영상 시각에 맞춰 넘긴다.
+  // onEnter 는 줄이 뜰 때마다(자동·탭 모두) broadcastSync 의 예비 타이머를 다시 잡는다.
   return [
-    { name: '리쿠', text: greet },
-    { name: '리쿠', text: () => { const n = state.events.length; return n > 0 ? `오늘의 일정은 ${n}개!` : '오늘은 나의 인생처럼 쵼쵸~니~'; } },
-    { name: '리쿠', text: () => { const remain = remainingTodos(); return remain > 0 ? `할 일은 ${remain}개 있어요!` : '할 일을 모두 끝냈어요!'; } },
+    { name: '리쿠', text: greet, autoMs: 0, onEnter: () => broadcastLineEntered(0) },
+    { name: '리쿠', text: () => { const n = state.events.length; return n > 0 ? `오늘의 일정은 ${n}개!` : '오늘은 나의 인생처럼 쵼쵸~니~'; }, autoMs: 0, onEnter: () => broadcastLineEntered(1) },
+    { name: '리쿠', text: () => { const remain = remainingTodos(); return remain > 0 ? `할 일은 ${remain}개 있어요!` : '할 일을 모두 끝냈어요!'; }, autoMs: 0, onEnter: () => broadcastLineEntered(2) },
     {
       name: '리쿠',
       text: closing,
+      autoMs: 0,
       onEnter: () => {
         // ④번 줄이 뜰 때 같은 <video> 안에서 박수 구간(17.65s)으로 이동한다 — src 교체 없음(깜빡임 없음)
-        if (ui.tab !== 'main' || ui.mainPhase !== 'broadcast') return;
-        if (!currentClip || currentClip.file !== '01_broadcast-unified.mp4') return;
-        if (video.ended || video.currentTime >= BROADCAST_CLAP_AT) return;
-        // 서버가 Range 요청을 지원해 원하는 위치로 탐색(seekable)할 수 있을 때만 이동한다.
-        // (로컬 정적 서버처럼 탐색 불가한 스트림에서 currentTime을 바꾸면 0초로 되감기므로 건너뛴다)
-        const sk = video.seekable;
-        if (sk && sk.length && sk.end(sk.length - 1) >= BROADCAST_CLAP_AT) {
-          try { video.currentTime = BROADCAST_CLAP_AT; } catch (err) { /* noop */ }
+        if (ui.tab === 'main' && ui.mainPhase === 'broadcast' && currentClip && currentClip.file === BROADCAST_UNIFIED_FILE
+            && !video.ended && video.currentTime < BROADCAST_CLAP_AT) {
+          // 서버가 Range 요청을 지원해 원하는 위치로 탐색(seekable)할 수 있을 때만 이동한다.
+          // (로컬 정적 서버처럼 탐색 불가한 스트림에서 currentTime을 바꾸면 0초로 되감기므로 건너뛴다)
+          const sk = video.seekable;
+          if (sk && sk.length && sk.end(sk.length - 1) >= BROADCAST_CLAP_AT) {
+            try { video.currentTime = BROADCAST_CLAP_AT; } catch (err) { /* noop */ }
+          }
         }
+        broadcastLineEntered(3);
       },
     },
   ];
@@ -991,6 +1015,9 @@ function setVideo(clip, nativeLoop) {
 }
 
 video.addEventListener('ended', () => player.handleEnded());
+/* 아침 방송(01u) 자동 넘김용 — 영상 시각(timeupdate)과 끝(ended)을 말풍선 줄·메뉴에 반영한다 */
+video.addEventListener('timeupdate', () => { if (broadcastSync.active) broadcastSyncTick(); });
+video.addEventListener('ended', () => { if (broadcastSync.active) broadcastFinishToMenu(); });
 video.addEventListener('error', () => {
   const attr = video.getAttribute('src');
   if (!attr) return;
@@ -1160,9 +1187,136 @@ function setTab(tab) {
 /* ───────── 메인 탭 ───────── */
 
 function startBroadcastChain() {
-  // ① 좋은 아침 → ② 일정 안내 → ③ 남은 할 일 N개 → ④ 브리핑 메뉴를 열어볼게! → 다 넘기면 메뉴
-  // 탭으로 한 줄씩 넘기고, 마지막 줄을 넘겨야 메뉴가 열린다(영상 길이 때문에 대사가 잘리지 않게).
-  showBubble(getBroadcastLines(), { sticky: true, onEnd: openBriefingMenu });
+  // ① 좋은 아침 → ② 일정 안내 → ③ 남은 할 일 N개 → ④ 마무리(박수 구간) → 01u 끝나면 브리핑 메뉴
+  // 말풍선을 가만히 둬도 01u 영상 박자에 맞춰 자동으로 넘어간다(탭하면 이전처럼 즉시 넘어감).
+  stopBroadcastSync();
+  showBubble(getBroadcastLines(), { sticky: false, onEnd: openBriefingMenu });
+  startBroadcastSync();
+}
+
+/* ── 아침 방송 자동 넘김 · 영상 싱크(01u) ──
+   · 말하기(0~17.65s): ① 인사 0s~ → ② 일정 5.80s~ → ③ 할 일 11.70s~ (각 ~5.9초)
+   · ④ 마무리 줄은 박수 시작(17.65s)에 뜨고, 01u 가 끝나면(25.29s) 저절로 openBriefingMenu() → 브리핑 메뉴
+     (22.30~25.29s 구간에 영상 속 03 메뉴 등장이 이미 들어 있어 <video src> 교체 없이 자연스럽게 이어진다)
+   · 평소에는 bgVideo.currentTime 을 기준으로 넘긴다(rAF + timeupdate 이벤트로 감시).
+     영상이 흐르지 않을 때(자동재생 차단 등)는 체인 시작 시각 기준 예비 타이머가 넘긴다.
+   · 말풍선을 탭하면 타이핑 완성·다음 줄·메뉴 열기로 즉시 동작하고, 초록 건너뛰기는 openBriefingMenu().
+   · 탭 전환·건너뛰기·게시판/메뉴 열기 등 말풍선이 바뀌거나 사라지면 stopBroadcastSync() 로 정리한다. */
+const broadcastSync = {
+  active: false,
+  startedAt: 0,   // 체인 시작 시각(performance.now) — 영상이 흐르지 않을 때 예비 기준
+  timer: 0,       // 다음 줄 넘김(또는 메뉴) 예비 타이머
+  raf: 0,         // 영상 시각을 매 프레임 감시
+};
+
+function broadcastTargetLine(t) {
+  if (t >= BROADCAST_CLAP_AT) return 3;
+  if (t >= BROADCAST_LINE_3_AT) return 2;
+  if (t >= BROADCAST_LINE_2_AT) return 1;
+  return 0;
+}
+
+/* idx 줄이 끝나고 다음 줄(마지막 줄이면 메뉴)로 넘어갈 영상 시각(초) */
+function broadcastNextBoundary(idx) {
+  if (idx <= 0) return BROADCAST_LINE_2_AT;
+  if (idx === 1) return BROADCAST_LINE_3_AT;
+  if (idx === 2) return BROADCAST_CLAP_AT;
+  const d = video && isFinite(video.duration) && video.duration > 0 ? video.duration : BROADCAST_END_AT;
+  return Math.max(d, BROADCAST_CLAP_AT + 0.1);
+}
+
+function broadcastVideoPlayingUnified() {
+  return !!(currentClip && currentClip.file === BROADCAST_UNIFIED_FILE && video && !video.paused && !video.ended);
+}
+
+function startBroadcastSync() {
+  stopBroadcastSync();
+  if (ui.tab !== 'main' || ui.mainPhase !== 'broadcast') return;
+  broadcastSync.active = true;
+  broadcastSync.startedAt = performance.now();
+  armBroadcastTimer();
+  broadcastSync.raf = requestAnimationFrame(broadcastSyncFrame);
+  broadcastSyncTick();
+}
+
+function stopBroadcastSync() {
+  broadcastSync.active = false;
+  clearTimeout(broadcastSync.timer); broadcastSync.timer = 0;
+  if (broadcastSync.raf) { cancelAnimationFrame(broadcastSync.raf); broadcastSync.raf = 0; }
+}
+
+/* 줄이 바뀔 때마다(typeLine → line.onEnter, 자동·탭 모두) 다음 경계에 맞춰 예비 타이머를 다시 잡는다 */
+function broadcastLineEntered(idx) {
+  if (!broadcastSync.active) return;
+  armBroadcastTimer();
+}
+
+function armBroadcastTimer() {
+  clearTimeout(broadcastSync.timer); broadcastSync.timer = 0;
+  if (!broadcastSync.active) return;
+  const i = bub.idx;
+  let waitMs;
+  if (broadcastVideoPlayingUnified()) {
+    const rem = Math.max(0, broadcastNextBoundary(i) - video.currentTime) * 1000 / (video.playbackRate || 1);
+    waitMs = rem + BROADCAST_SYNC_MARGIN_MS;
+  } else {
+    // 영상이 흐르지 않을 때: 체인 시작 시각 기준 누적 일정(5.80 → 11.70 → 17.65 → 25.29초)
+    const elapsed = performance.now() - broadcastSync.startedAt;
+    const deadline = BROADCAST_LINE_END_MS[i] != null ? BROADCAST_LINE_END_MS[i] : BROADCAST_LINE_END_MS[3];
+    waitMs = Math.max(BROADCAST_FALLBACK_MIN_MS, deadline - elapsed);
+  }
+  broadcastSync.timer = setTimeout(broadcastTimerFired, waitMs);
+}
+
+function broadcastTimerFired() {
+  broadcastSync.timer = 0;
+  if (!broadcastSync.active) return;
+  if (ui.tab !== 'main' || ui.mainPhase !== 'broadcast' || bubbleEl.hidden || !bub.lines.length) { stopBroadcastSync(); return; }
+  if (currentClip && currentClip.file === BROADCAST_UNIFIED_FILE && video.ended) { broadcastFinishToMenu(); return; }
+  if (broadcastVideoPlayingUnified()) {
+    // 타이머를 잡은 뒤 영상이 멈췄다 다시 흐른 경우 등 — 아직 경계 전이면 남은 영상 시간으로 다시 잡는다
+    if (video.currentTime < broadcastNextBoundary(bub.idx) - 0.02) { armBroadcastTimer(); return; }
+  }
+  broadcastAdvance();
+}
+
+/* 현재 줄을 끝내고 다음 줄로 — 마지막 줄이면 브리핑 메뉴 */
+function broadcastAdvance() {
+  if (!broadcastSync.active) return;
+  if (ui.tab !== 'main' || ui.mainPhase !== 'broadcast') { stopBroadcastSync(); return; }
+  if (bub.idx >= bub.lines.length - 1) { broadcastFinishToMenu(); return; }
+  if (bub.typing) finishTyping();
+  nextLine();
+}
+
+/* 01u 가 끝났을 때 — <video src> 교체 없이 바로(ended) 브리핑 메뉴가 열린다 */
+function broadcastFinishToMenu() {
+  if (!broadcastSync.active) return;
+  stopBroadcastSync();
+  openBriefingMenu();
+}
+
+function broadcastSyncFrame() {
+  broadcastSync.raf = 0;
+  if (!broadcastSync.active) return;
+  broadcastSyncTick();
+  if (broadcastSync.active) broadcastSync.raf = requestAnimationFrame(broadcastSyncFrame);
+}
+
+function broadcastSyncTick() {
+  if (!broadcastSync.active) return;
+  if (ui.tab !== 'main' || ui.mainPhase !== 'broadcast' || bubbleEl.hidden || !bub.lines.length) { stopBroadcastSync(); return; }
+  if (!currentClip || currentClip.file !== BROADCAST_UNIFIED_FILE || !video) return;
+  if (video.ended) { broadcastFinishToMenu(); return; }
+  if (video.paused) return;                       // 멈춰 있으면 예비 타이머가 넘긴다
+  const target = broadcastTargetLine(video.currentTime);
+  if (target <= bub.idx) return;
+  // 영상 시각이 경계를 넘었으면 그 줄로 맞춘다(한 번에 여러 줄을 건너뛰는 경우도 처리)
+  let guard = 0;
+  while (bub.idx < target && bub.idx < bub.lines.length - 1 && guard++ < 5) {
+    if (bub.typing) finishTyping();
+    nextLine();
+  }
 }
 
 /* 메인 주민센터 아침 방송: 통합 클립(01u: 말하기→박수→메뉴 등장)을 한 번 재생(loop 없음).
@@ -1207,7 +1361,7 @@ function openBriefingMenu() {
   };
   // 통합 아침 방송(01u)이 이미 메뉴 등장 구간(22.30s~)까지 와 있으면 <video src>를 바꾸지 않고
   // 그 클립의 끝(마지막 프레임 정지)까지 기다렸다가 메뉴를 보여 준다(교체·깜빡임 없음).
-  if (currentClip && currentClip.file === '01_broadcast-unified.mp4' && (video.ended || video.currentTime >= BROADCAST_MENU_AT)) {
+  if (currentClip && currentClip.file === BROADCAST_UNIFIED_FILE && (video.ended || video.currentTime >= BROADCAST_MENU_AT)) {
     if (video.ended) { revealMenu(); return; }
     let done = false;
     let timer = 0;
@@ -2656,6 +2810,8 @@ overlayToggle.addEventListener('click', () => {
   state.settings.overlays = !state.settings.overlays;
   saveState();
   applyOverlays();
+  // 영상만 보기 → 오버레이 로 돌아오면 아침 방송 자동 넘김·영상 싱크를 다시 붙인다
+  if (state.settings.overlays && !broadcastSync.active && ui.tab === 'main' && ui.mainPhase === 'broadcast' && bub.lines.length) startBroadcastSync();
   showToast(state.settings.overlays ? '오버레이를 표시해요' : '영상만 보기 (오버레이 숨김)');
 });
 
@@ -2723,7 +2879,7 @@ function resetIdleTimer() {
 }
 function maybeIdleReaction() {
   if (document.hidden || board.open || !state.settings.overlays || ui.celebrating) return;
-  if (ui.tab === 'main' && ui.mainPhase === 'broadcast' && video.paused === false && bubbleEl.hidden && currentClip && currentClip.file !== '01_broadcast-unified.mp4') {
+  if (ui.tab === 'main' && ui.mainPhase === 'broadcast' && video.paused === false && bubbleEl.hidden && currentClip && currentClip.file !== BROADCAST_UNIFIED_FILE) {
     player.play(['r-music', '01'], { loop: true });
   } else if (ui.tab === 'home' && ui.homePhase === 'house') {
     player.play(['r-wave', '06'], { loop: true });

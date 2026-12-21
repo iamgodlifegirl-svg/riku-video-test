@@ -157,3 +157,13 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - `media/opening/opening-poster.jpg` 도 같은 원본 영상의 5.5초 프레임(타이틀·리본·리쿠가 보이는 기존 포스터와 같은 구도, 크로마키 테두리 없음)으로 다시 뽑았다(1280×720 JPEG, 156,613B).
 - **캐시 버스터 `798b48d8`**: `index.html` 의 `styles.css?v=`·`app.js?v=` 와 `app.js` 의 `OPENING_SRC`·`OPENING_POSTER` URL 에도 `?v=798b48d8` 을 붙여 iOS Safari 가 이전 mp4/jpg 를 캐시에서 쓰지 않고 새 원본을 받도록 했다.
 - 바뀐 파일: `app.js`, `index.html`, `media/opening/opening-basic.mp4`, `media/opening/opening-poster.jpg`, `README.md`.
+
+## 2026-12-21 추가 8 — 아침 방송 자동 넘김 · 영상 싱크 (도아 님 지시)
+- 도아 님 지시: "여기서부터 말한 순서랑 영상 싱크 맞춰야돼 말풍선 가만히 냅둬도 자동으로 넘어가게"
+- **자동 넘김**: `startBroadcastChain()` 이 더 이상 탭을 기다리지 않는다(`sticky:false`). `broadcastSync` 가 `bgVideo.currentTime`(rAF + `timeupdate`)을 기준으로 01u 영상 박자에 맞춰 말풍선 4줄을 넘긴다.
+  - ① 인사 0.00s~ → ② `오늘의 일정은 N개!` **5.80s**~ → ③ `할 일은 N개 있어요!` **11.70s**~ → ④ 마무리 줄 **17.65s**(박수 시작)~ → 01u 가 끝나면(**25.29s**, `ended`) `openBriefingMenu()` 로 **브리핑 메뉴가 저절로 열린다**(22.30~25.29s 영상 속 03 메뉴 등장 구간이 이미 끝난 뒤라 `<video src>` 교체·깜빡임 없음).
+  - 영상이 흐르지 않을 때(자동재생 차단·일시정지 등)는 체인 시작 시각 기준 예비 타이머(5.80 → 11.70 → 17.65 → 25.29초)가 대신 넘긴다.
+- **수동 조작 유지**: 말풍선을 탭하면 이전처럼 타이핑 완성 → 다음 줄 → (④줄) 메뉴 열기. ④줄로 넘어갈 때 같은 `<video>` 안에서 박수 구간(17.65s)으로 탐색(seekable일 때만). 초록 건너뛰기(`>>`)는 즉시 `openBriefingMenu()`(22.30s~ 구간이면 01u 그대로 끝에서 메뉴).
+- **정리**: 탭 전환·건너뛰기·게시판/메뉴 열기·다른 말풍선 표시 등에서 `hideBubble()`/`showBubble()` 이 `stopBroadcastSync()` 로 예비 타이머와 rAF 감시를 멈춘다. `영상만` 토글을 껐다 켜면 방송 싱크를 다시 붙인다.
+- 바뀐 파일: `app.js`, `index.html`(캐시 버스터 `f03a7a40` — `styles.css`·`app.js`·`OPENING_SRC`·`OPENING_POSTER`), `README.md`.
+- 테스트: `work/broadcast-verify/broadcast_verify.py` 를 자동 넘김(무탭) 중심으로 갱신(로컬 30/30) — ①→②→③→④→메뉴 자동 전환의 영상 시각(5.8/11.7/17.65/25.29s), 수동 탭·`>>` 건너뛰기, 탭 전환 정리, 일시정지 예비 타이머. 회귀: `test-runner-playwright.py` 121건 · `verify_final.py` 30건 · `verify_gakuran.py` 25건 · `verify_hook.py` 7건 · `opening_smoke.py` 24건 모두 통과.
