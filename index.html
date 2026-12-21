@@ -8,7 +8,7 @@
   <meta name="description" content="모여봐요 리쿠의 숲 — iPhone/iPad Safari 탭 상호작용 테스트용 웹 앱 (데모 데이터)">
   <title>모여봐요 리쿠의 숲 · 탭 상호작용 테스트</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A1%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=8abb1743">
+  <link rel="stylesheet" href="styles.css?v=4ea04c10">
 </head>
 <body>
 <div class="app" id="app">
@@ -57,7 +57,7 @@
 
       <!-- 드레스룸 (옷장 안내 말풍선을 탭하면 열림) — 참조 사진 IMG_4213 -->
       <div class="dressroom" id="dressroom" hidden role="dialog" aria-label="드레스룸">
-        <div class="dr-top">
+        <div class="dr-top" id="drTop" hidden>
           <span class="dr-title">드레스룸</span>
           <div class="dr-tabs" id="drTabs" role="tablist" aria-label="옷 종류">
             <button type="button" class="dr-tab is-active" data-dr-tab="top" role="tab" aria-selected="true">상의</button>
@@ -289,6 +289,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=8abb1743"></script>
+<script src="app.js?v=4ea04c10"></script>
 </body>
 </html>

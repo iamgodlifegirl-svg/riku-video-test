@@ -241,8 +241,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   letter-spacing: -0.01em;
 }
 .bubble[data-variant="plain"] .bubble-text { top: 16%; bottom: 14%; }
-/* 운동 장면: 말풍선 안 오른쪽에 "예!" 버튼이 들어가므로 글자 영역만 오른쪽을 줄임 (박스 비율은 그대로) */
-.bubble.has-inline-btn .bubble-text { right: 31%; }
+/* 운동 장면: 말풍선 안 오른쪽에 "예!" 버튼이 들어가므로 글자 영역만 오른쪽을 줄임 (박스 비율은 그대로, 예! 버튼 왼쪽과 겹치지 않게) */
+.bubble.has-inline-btn .bubble-text { right: 39%; }
 .bubble-inner {
   display: block;
   width: 100%;
@@ -307,27 +307,31 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* 운동 (12·13): 리쿠 */
 .hs-riku-ex       { left: 41%;   top: 35%;  width: 21%;   height: 48%; }
 
-/* 운동 "예!" 버튼 — 원본 비율 말풍선(left 29% / width 68% / bottom 2% / aspect 1200:340) 안 오른쪽에 들어감 */
+/* 운동 "예!" 버튼 — 말풍선(left 16% / width 68% / bottom 2% / aspect 1200:250) 안쪽, 질문 글자 바로 오른쪽의
+   도아 님 표시(해칭) 자리(말풍선 오른쪽 끝에서 ~16.5%, 폭 14.5%·높이 39% of 말풍선)에 맞춰 줄임.
+   말풍선 기준값을 스테이지 기준으로 환산: right 100-84+0.165*68=27.2% / top 72.8+0.335*25.2=81.2% / w 14.5%*68=9.9% / h 39%*25.2=9.8% */
 .ex-yes {
   position: absolute;
-  right: 7%;
-  top: 75.5%;
-  width: 15%;
-  height: 14.5%;
-  min-width: 48px;
-  min-height: 28px;
+  right: 27.2%;
+  top: 81.2%;
+  width: 9.9%;
+  height: 9.8%;
+  min-width: 0;
+  min-height: 0;
   z-index: 7;
   border-radius: 999px;
-  border: 2px solid #5FA858;
+  border: 1.5px solid #5FA858;
   background: linear-gradient(#8ED487, #6FBF68);
   color: #fff;
-  font-size: max(12px, calc(var(--px) * 26));
+  font-size: max(9px, calc(var(--px) * 15));
+  line-height: 1;
   font-weight: 800;
-  box-shadow: 0 3px 0 #4E9450, 0 4px 10px rgba(40, 80, 40, 0.28);
+  padding: 0;
+  box-shadow: 0 2px 0 #4E9450, 0 2px 6px rgba(40, 80, 40, 0.28);
   -webkit-appearance: none;
   appearance: none;
 }
-.ex-yes:active { transform: translateY(2px); box-shadow: 0 1px 0 #4E9450; }
+.ex-yes:active { transform: translateY(1px); box-shadow: 0 1px 0 #4E9450; }
 
 /* 운동 기록 카드 오른쪽 완료 체크박스(.chk 재사용) — 체크 = 오늘 운동 완료, 해제 = 기록 취소 */
 
@@ -416,18 +420,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* 브리핑 메뉴: 크림(#fff8ec) 물풍선 버튼 3개 (참조 사진 IMG_4208)
-   화면 왼쪽 절반에만 놓아 오른쪽의 리쿠 캐릭터를 가리지 않는다 (2026-12-21 도아 님 지시: 폭을 절반으로 줄이고 왼쪽 정렬) */
+   화면 왼쪽 절반(오른쪽 끝 50%)에만 놓아 오른쪽의 리쿠 캐릭터를 가리지 않는다.
+   2026-12-21 도아 님 지시(IMG_4250 빨간 원·파란 칠): pill을 조금 더 좁게(안쪽 여백 축소) 줄이고,
+   높이·간격도 줄여 세 칸을 통일. 제목 글자는 scale(0.9)로 파란 영역 폭 안에 맞춘다 */
 .main-menu {
   position: absolute;
-  left: 6%;
-  top: 12%;
-  width: 44%;
-  height: 78%;
+  left: 7%;
+  top: 15%;
+  width: 43%;
+  height: 68%;
   z-index: 6;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: calc(var(--px) * 9);
+  gap: calc(var(--px) * 8);
   animation: menuPop 0.32s ease-out;
 }
 @keyframes menuPop { 0% { opacity: 0; transform: translateY(-4%) scale(0.96); } 100% { opacity: 1; transform: none; } }
@@ -440,7 +446,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   width: 100%;
   flex: 1 1 0;
   min-height: 0;
-  padding: 0 calc(var(--px) * 30);
+  padding: 0 calc(var(--px) * 10);
   border: 0;
   /* 앱 말풍선(speech-bubble.png)과 같은 넓고 납작한 둥근 사각형: 고정 픽셀 반지름(버튼 높이의 약 40%)
      — 가로로 긴 타원형 % 반지름은 좁은 폭에서 럭비공처럼 보여서 쓰지 않는다. clip/overflow 자르기 없음 */
@@ -453,7 +459,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .main-menu .menu-btn:active { transform: translateY(2px); box-shadow: 0 2px 6px rgba(60, 40, 10, 0.14); }
 /* 좁아진 버튼 폭에서 제목(b)이 오른쪽 개수(small)와 겹치지 않게 b 오른쪽에 개수 자리를 비워 두고 가운데 정렬 */
-.main-menu .menu-btn b { flex: 1 1 auto; text-align: center; padding-right: 20%; font-size: max(12.5px, calc(var(--px) * 28)); font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
+.main-menu .menu-btn b { flex: 1 1 auto; min-width: 0; text-align: center; padding-right: 20%; font-size: max(12.5px, calc(var(--px) * 28)); font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; transform: scale(0.9); transform-origin: center; }
 .main-menu .menu-btn small { position: absolute; right: 6%; top: 50%; transform: translateY(-50%); font-size: max(7.5px, calc(var(--px) * 13)); font-weight: 800; color: #B0803A; white-space: nowrap; }
 
 /* 메뉴 글자 편집(연필) 버튼 — 메뉴 왼쪽 위에 작게. 누를 때마다 편집 시작 ↔ 완료(체크) */
@@ -461,7 +467,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: absolute;
   /* 메뉴 왼쪽 위, 왼쪽 위의 D-day 배지(D-11·11일 전, x 2.5~13%)와 메뉴 버튼을 가리지 않는 자리 */
   left: 18%;
-  top: -13.5%;
+  top: -17%;        /* 메뉴 높이가 줄어도(68%) 연필 아래 끝이 첫 버튼 위를 덮지 않게 */
   width: max(22px, calc(var(--px) * 52));
   height: max(22px, calc(var(--px) * 52));
   padding: 0;
@@ -1363,6 +1369,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 0 3%;
   background: #c8e8d8;
 }
+/* 도아 님 지시(2026-12-21): 상의·하의·모자·신발 탭 바 제거 — 바로 옷 그리드가 나온다.
+   (기존 테스트 호환용 .dr-top/.dr-tab 마크업은 DOM에만 숨겨 둔다) */
+.dr-top[hidden] { display: none; }
 .dr-title { font-size: max(12px, calc(var(--px) * 30)); font-weight: 800; color: #3E6B58; letter-spacing: -0.02em; white-space: nowrap; }
 .dr-tabs { flex: 1 1 auto; display: flex; justify-content: center; gap: 2.4%; }
 .dr-tab {
@@ -1385,25 +1394,71 @@ button { font: inherit; color: inherit; cursor: pointer; }
   z-index: 3;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(5, 1fr);
+  grid-template-rows: repeat(5, auto);
+  grid-auto-rows: auto;
+  align-content: start;
   padding: 2.5% 3%;
   gap: 1%;
   background: #f7f1d8;
+  /* 옷 카드가 늘어 행이 넘치면 이 그리드 영역만 세로로 스크롤된다 (가로 스크롤 없음, 버튼·미리보기 고정)
+     높이는 드레스룸 맨 위(탭 바 없음)부터 하단 버튼 위까지 */
+  height: calc(var(--px) * 466);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(127, 184, 156, 0.55) transparent;
 }
+.dr-grid::-webkit-scrollbar { width: 3px; }
+.dr-grid::-webkit-scrollbar-thumb { background: rgba(127, 184, 156, 0.55); border-radius: 999px; }
+.dr-grid::-webkit-scrollbar-track { background: transparent; }
 .dr-item {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 0;
   border: 0;
   border-radius: 10px;
   background: transparent;
-  padding: 4%;
+  padding: 2%;
+  overflow: hidden;
   -webkit-appearance: none;
   appearance: none;
 }
+.dr-item[hidden] { display: none; }
 .dr-item svg { width: 100%; height: 100%; display: block; }
+/* 옷 카드: 좌우 그리드 폭 전체를 쓰고 2행 높이를 차지한다. 썸네일은 기존 아이콘(36px)보다 약 18% 크게(42.8px) */
+.dr-item.dr-outfit {
+  grid-column: 1 / -1;
+  grid-row: span 2;
+  height: calc(var(--px) * 155);     /* 카드 한 벌 높이 고정(약 59px) — 옷이 늘면 줄어들지 않고 세로 스크롤된다 */
+  padding: 3% 4%;
+  cursor: pointer;
+}
+.dr-thumb {
+  display: block;
+  height: calc(var(--px) * 112);
+  width: auto;
+  max-width: 92%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.dr-name {
+  font-size: max(8px, calc(var(--px) * 15));
+  font-weight: 800;
+  color: #6B5B4A;
+  line-height: 1.1;
+  white-space: nowrap;
+  max-width: 100%;
+  pointer-events: none;
+}
 .dr-item.is-selected { background: rgba(169, 209, 31, 0.24); box-shadow: inset 0 0 0 2px #A9D11F; }
-.dr-center { position: relative; background: transparent; padding: 3% 5% 4%; }
+.dr-center { position: relative; height: calc(var(--px) * 466); background: transparent; padding: 3% 5% 4%; }
 .dr-preview {
   position: relative;
   width: 100%;
@@ -1460,7 +1515,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: #fff;
   box-shadow: 0 2px 0 #2F7359;
 }
-.dr-wear:disabled { opacity: 0.7; }
+.dr-wear:disabled, .dr-wear.is-busy { opacity: 0.7; }
 
 /* ───────────── v3 레이어 합성 캔버스 · 집 안 바닥 터치 ───────────── */
 .chroma-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

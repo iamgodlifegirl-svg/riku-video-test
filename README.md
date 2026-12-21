@@ -103,3 +103,10 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
   `https://iamgodlifegirl-svg.github.io/riku-video-test/` 로 서빙됩니다.
 - 로컬 확인: 이 폴더에서 `python3 -m http.server 8000` 후 `http://localhost:8000`
 - Playwright 테스트: `work/riku-forest-web-shots3/test-runner-playwright.py` (스크린샷도 같은 폴더)
+
+## 2026-12-21 추가 — 가쿠란 옷장·드레스룸 개편 (요약)
+- **메인 홈 화면은 기존 clean 클립 그대로다.** 옷(기본 복·민트 후드·가쿠란) 갈아입기는 드레스룸 미리보기(`media/v2char/`)에서만 반영되며, 메인 홈 옷 반영은 v3 합성 구조 복원이 필요해 보류했다.
+- 드레스룸: 상의/하의/모자/신발 탭 바 제거, 옷 칸 = 옷 한 벌 3D 썸네일(`media/dressroom/{basic,mint,gakuran}.png`, 176×176 투명 PNG). 아이콘을 누르면 바로 19(빙글) → 20(완료) 재생, 옷이 늘면 그리드만 세로 스크롤.
+- 대기 화면은 실제 idle 클립(`media/v2char/{basic,mint,gakuran}-idle.mp4` = `10_house-interior_idle` 레이어를 v2 프레이밍으로 맞춤)을 루프 재생. 가쿠란 19·20은 `riku-gakuran` 세트에서 v2 프레이밍으로 맞춰 넣음.
+- 오프닝 레이어(`work/opening-layers/.../characters/riku-gakuran/opening_char.mp4`)는 추가만 해 두었고 앱 오프닝 흐름에는 미연결.
+
