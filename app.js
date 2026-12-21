@@ -127,7 +127,7 @@ function loadState() {
     st.settings = Object.assign({}, DEFAULT_SETTINGS, (s && s.settings) || {});
     ['events', 'weekEvents', 'todos', 'study'].forEach((k) => { if (!Array.isArray(st[k])) st[k] = seed[k]; });
     if (!st.exercise || typeof st.exercise !== 'object') st.exercise = {};
-    if (!QUALITY_DIR[st.settings.quality]) st.settings.quality = 'lite';
+    st.settings.quality = 'lite';
     if (!LOGO_SEQ.includes(st.settings.logo)) st.settings.logo = 'riku';
     st.settings.overlays = st.settings.overlays !== false;
     return st;
@@ -180,8 +180,6 @@ const tapPlay = $('#tapPlay');
 const logoPill = $('#logoPill');
 const logoFrame = $('#logoFrame');
 const logoImg = $('#logoImg');
-const qualityToggle = $('#qualityToggle');
-const logoToggle = $('#logoToggle');
 const overlayToggle = $('#overlayToggle');
 const accHosts = { main: $('[data-acc-host="main"]'), home: $('[data-acc-host="home"]') };
 const exYes = $('#exYes');
@@ -1029,35 +1027,13 @@ bubbleEl.addEventListener('click', nextLine);
 /* ─────────────────────────── 상단 버튼: 화질 · 로고 · 오버레이 ─────────────────────────── */
 
 function renderQuality() {
-  const hd = state.settings.quality === 'hd';
-  qualityToggle.textContent = hd ? '화질: 고화질 960' : '화질: 라이트 640';
-  qualityToggle.classList.toggle('is-on', hd);
-  qualityToggle.setAttribute('aria-pressed', String(hd));
+  /* 화질 버튼은 제거됨 — 항상 라이트 640을 씁니다. */
 }
-qualityToggle.addEventListener('click', () => {
-  state.settings.quality = state.settings.quality === 'hd' ? 'lite' : 'hd';
-  saveState();
-  renderQuality();
-  loadVideo(ui.scene, { force: true });
-  showToast(state.settings.quality === 'hd' ? '고화질 960×540으로 바꿨어요' : '라이트 640×360으로 바꿨어요');
-});
 
 function renderLogo() {
-  const mode = state.settings.logo;
-  logoPill.classList.toggle('is-hidden', mode === 'none');
-  logoToggle.textContent = `로고: ${LOGO_NAME[mode] || '리쿠의 숲'}`;
-  if (mode === 'none') return;
-  logoFrame.dataset.logo = mode;
-  logoImg.src = LOGO_SRC[mode];
-  logoImg.alt = mode === 'riku' ? '모여봐요 리쿠의 숲 로고' : '모여봐요 도아의 숲 로고';
+  /* 로고 버튼은 제거됨 — 기본 로고(리쿠의 숲)만 표시합니다. */
+  logoPill.classList.remove('is-hidden');
 }
-logoToggle.addEventListener('click', () => {
-  const i = LOGO_SEQ.indexOf(state.settings.logo);
-  state.settings.logo = LOGO_SEQ[(i + 1) % LOGO_SEQ.length];
-  saveState();
-  renderLogo();
-  showToast(`로고: ${LOGO_NAME[state.settings.logo]}`);
-});
 
 overlayToggle.addEventListener('click', () => {
   state.settings.overlays = !state.settings.overlays;
