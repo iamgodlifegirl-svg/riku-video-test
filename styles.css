@@ -985,9 +985,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .action-row .btn { flex: 1 1 150px; }
 
 .btn {
-  border-radius: 14px;
-  border: 2px solid transparent;
-  padding: 11px 14px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  padding: 11px 16px;
   min-height: 44px;
   font-size: 14px;
   font-weight: 800;
@@ -998,63 +998,34 @@ button { font: inherit; color: inherit; cursor: pointer; }
   -webkit-appearance: none;
   appearance: none;
 }
-.btn-primary { background: var(--green); color: #fff; border-color: #5FA858; box-shadow: 0 3px 0 #4E9450; }
-.btn-primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #4E9450; }
+/* 2026-12-21 참조 디자인: 모든 기본/보조 버튼을 크림 알약 + 초록 알약(3D 아래 입술)으로 통일.
+   메인 탭 상단 버튼·운동 기록 저장·옷장 카드·다이얼로그 저장/취소 버튼이 같은 스타일을 쓴다.
+   ※ 도아 님 지시(2026-12-21): 광택 대각선·윗면 흰 하이라이트(::before/::after) 없이 깔끔한 초록 그라데이션(#74C752→#56AB35)과 아래 입술(#448C28)만 */
+.btn-primary {
+  background: linear-gradient(180deg, #74C752 0%, #56AB35 100%);
+  border-color: #4E9B30;
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(40, 92, 20, 0.45);
+  box-shadow: 0 3px 0 #448C28;
+}
+.btn-primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #448C28; }
 .btn-primary:disabled { opacity: 0.6; }
-.btn-soft { background: var(--paper-2); border-color: var(--line); color: var(--ink); box-shadow: 0 3px 0 rgba(170, 140, 90, 0.22); }
-.btn-soft:active { transform: translateY(2px); box-shadow: none; }
+.btn-soft {
+  background: #FFFDF7;
+  border-color: #DFC89D;
+  color: #5A4228;
+  box-shadow: 0 3px 0 #E5D4B3;
+}
+.btn-soft:active { transform: translateY(2px); box-shadow: 0 1px 0 #E5D4B3; }
 
-/* 2026-12-21 도아 님 참조 디자인 — 메인 탭 상단 버튼: 왼쪽 크림 알약 + 오른쪽 글로시 초록 알약(3D 아래 입술) */
+/* 메인 탭 상단 버튼 줄 크기 */
 .action-row .btn {
-  border-radius: 999px;
   min-height: 46px;
   padding: 11px 10px;
   font-size: 14px;
   white-space: nowrap;
   letter-spacing: -0.02em;
 }
-.action-row .btn-soft {
-  background: #FFFDF7;
-  border: 1.5px solid #DFC89D;
-  color: #5A4228;
-  box-shadow: 0 3px 0 #E5D4B3;
-}
-.action-row .btn-soft:active { transform: translateY(2px); box-shadow: 0 1px 0 #E5D4B3; }
-.action-row .btn-primary {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: linear-gradient(180deg, #86D25E 0%, #6DC24B 42%, #56AB35 100%);
-  border: 1.5px solid #4E9B30;
-  color: #fff;
-  text-shadow: 0 1px 0 rgba(40, 92, 20, 0.45);
-  box-shadow: 0 3px 0 #448C28, inset 0 0 0 1px rgba(255, 255, 255, 0.18);
-}
-.action-row .btn-primary::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: 5px;
-  right: 5px;
-  top: 3px;
-  height: 44%;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.08) 100%);
-  pointer-events: none;
-}
-.action-row .btn-primary::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: -40%;
-  left: 18%;
-  width: 22%;
-  height: 180%;
-  transform: rotate(24deg);
-  background: rgba(255, 255, 255, 0.16);
-  pointer-events: none;
-}
-.action-row .btn-primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #448C28; }
 
 .btn-add {
   width: 100%;
@@ -1075,24 +1046,35 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn-add:active { transform: translateY(1px); box-shadow: none; }
 .btn-add-plus { color: #5CAE3C; font-weight: 900; font-size: 15px; line-height: 1; }
 
-.scene-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.scene-row-label { font-size: 12.5px; font-weight: 800; color: var(--ink-soft); }
+/* 홈 탭 상단 장면 바로가기 — 2026-12-21 참조 디자인: 크림 3D 알약 + 선택 시 초록 알약(광택 없이 그라데이션+아래 입술) */
+.scene-row { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.scene-row-label { font-size: 12.5px; font-weight: 800; color: #8A6A3E; }
 .scene-switch { display: flex; flex-wrap: wrap; gap: 6px; }
 .scene-switch button {
-  border: 1.5px solid var(--line);
-  background: var(--paper-2);
+  border: 1.5px solid #DFC89D;
+  background: #FFFDF7;
   border-radius: 999px;
-  padding: 7px 13px;
+  padding: 7px 14px;
   min-height: 36px;
   font-size: 13px;
-  font-weight: 700;
-  color: var(--ink-soft);
+  font-weight: 800;
+  color: #7A5329;
+  box-shadow: 0 2px 0 #E5D4B3;
   -webkit-appearance: none;
   appearance: none;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
-.scene-switch button.is-active { background: var(--green-soft); border-color: var(--green-line); color: var(--green-dark); }
+.scene-switch button:active { transform: translateY(1px); box-shadow: 0 1px 0 #E5D4B3; }
+.scene-switch button.is-active {
+  background: linear-gradient(180deg, #74C752 0%, #56AB35 100%);
+  border-color: #4E9B30;
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(40, 92, 20, 0.45);
+  box-shadow: 0 2px 0 #448C28;
+}
+.scene-switch button.is-active:active { transform: translateY(1px); box-shadow: 0 1px 0 #448C28; }
 
-.hint { margin: 0; font-size: 12.5px; line-height: 1.6; color: #7C6647; padding: 0 2px; }
+.hint { margin: 0; font-size: 12.5px; line-height: 1.6; color: #7C6647; padding: 0 2px; word-break: keep-all; }
 .hint b { color: #5E3F1D; font-weight: 800; }
 /* 2026-12-21 참조 디자인: 건너뛰기·박수(04) 뒤에 은은한 연노랑 형광펜 강조 */
 .hint b.hl {
@@ -1106,12 +1088,24 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* 아코디언 카드 — 2026-12-21 도아 님 참조 디자인(동물의 숲 스타일) */
 .acc-host { display: flex; flex-direction: column; gap: 10px; }
+/* 탭 카드 — 2026-12-21 참조 디자인: 아코디언(.acc)과 같은 크림 카드 + 점선 내곽선 */
 .card {
-  background: var(--paper);
-  border: 2px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: 0 3px 0 rgba(170, 140, 90, 0.16);
+  position: relative;
+  padding: 16px 15px 15px;
+  background: linear-gradient(180deg, #FFFDF7 0%, #FBF5E6 100%);
+  border: 1.5px solid #E2CCA5;
+  border-radius: 22px;
+  box-shadow: 0 3px 0 #E9D5AE, 0 4px 12px rgba(120, 90, 40, 0.08);
 }
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed #EDDCBB;
+  border-radius: 18px;
+  pointer-events: none;
+}
+.card > * { position: relative; z-index: 1; }
 .acc {
   position: relative;
   background: linear-gradient(180deg, #FFFDF7 0%, #FBF5E6 100%);
@@ -1206,8 +1200,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .chk.on { background: var(--green); border-color: #4E9450; }
 
-/* 아이템 카드 체크박스(2026-12-21 참조 디자인): 체크 = 초록 나뭇잎 + 흰 ✓, 미체크 = 크림 원 + 옅은 잎 실루엣 */
-.item .chk {
+/* 아이템 카드 체크박스(2026-12-21 참조 디자인): 체크 = 초록 나뭇잎 + 흰 ✓, 미체크 = 크림 원 + 옅은 잎 실루엣.
+   메인 탭 아이템(.item)뿐 아니라 운동 완료(.ex-chk)·공부 항목(.study-item .chk)도 같은 나뭇잎 체크박스를 쓴다 */
+.item .chk,
+.study-item .chk,
+.ex-chk {
   position: relative;
   width: 31px;
   height: 31px;
@@ -1227,7 +1224,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   -webkit-appearance: none;
   appearance: none;
 }
-.item .chk::before {
+.item .chk::before,
+.study-item .chk::before,
+.ex-chk::before {
   content: "";
   position: absolute;
   inset: 4px;
@@ -1236,13 +1235,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
   filter: grayscale(1) brightness(1.38) sepia(0.85) contrast(0.75);
   pointer-events: none;
 }
-.item .chk.on {
+.item .chk.on,
+.study-item .chk.on,
+.ex-chk.on {
   border-color: transparent;
   background: transparent url("media/leaf/leaf-press.png") center / contain no-repeat;
   box-shadow: none;
   text-shadow: 0 1px 1px rgba(45, 95, 20, 0.45);
 }
-.item .chk.on::before { content: none; }
+.item .chk.on::before,
+.study-item .chk.on::before,
+.ex-chk.on::before { content: none; }
 
 .item-body { flex: 1 1 auto; min-width: 0; }
 .item-title { font-size: 14.5px; font-weight: 800; color: #6E4A24; overflow-wrap: anywhere; }
@@ -1280,68 +1283,100 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .empty { margin: 0; padding: 10px 4px; font-size: 13px; color: #8B775B; text-align: center; list-style: none; }
 
-/* 운동 탭 */
-.card { padding: 14px; }
-.exercise-card { display: flex; flex-direction: column; gap: 8px; }
-.ex-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
-.ex-q { margin: 0; font-size: 16px; font-weight: 800; }
-.ex-status { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+/* 운동 탭 — 2026-12-21 참조 디자인(동물의 숲 스타일)에 맞춰 카드·체크박스·입력칸·버튼을 크림/초록 톤으로 통일 */
+.exercise-card { display: flex; flex-direction: column; gap: 10px; }
+.ex-head { display: flex; align-items: center; gap: 8px 10px; flex-wrap: nowrap; justify-content: space-between; }
+.ex-q { flex: 0 0 auto; margin: 0; font-size: 15.5px; font-weight: 800; color: #6B4A26; letter-spacing: -0.02em; white-space: nowrap; }
+.ex-status { margin: 0; font-size: 12px; font-weight: 800; color: var(--ink-soft); line-height: 1.4; word-break: keep-all; }
 .ex-status.is-done { color: var(--green-dark); }
 .ex-head .ex-status { margin-left: auto; min-width: 0; text-align: right; }   /* 질문 왼쪽 · 상태+완료 체크박스 오른쪽(한 줄 유지) */
-.ex-head { flex-wrap: nowrap; }
-.ex-head .ex-chk { width: 28px; height: 28px; font-size: 16px; margin-top: 0; }
-.ex-form { display: flex; flex-direction: column; gap: 8px; }
-.ex-form-label { font-size: 13px; font-weight: 800; color: var(--ink-soft); }
+.ex-head .ex-chk { flex: 0 0 auto; width: 32px; height: 32px; font-size: 16px; margin-top: 0; }
+.ex-form { display: flex; flex-direction: column; gap: 10px; }
+.ex-form-label { font-size: 13px; font-weight: 800; color: #7A5329; }
 .ex-form-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ex-form-row input {
-  width: 110px;
+  width: 108px;
   height: 44px;
-  border-radius: 12px;
-  border: 2px solid var(--line);
-  background: var(--paper-2);
+  border-radius: 16px;
+  border: 1.5px solid #EBDAB8;
+  background: #FFFDF9;
+  box-shadow: 0 2px 0 #F1E2C2, inset 0 1px 2px rgba(150, 120, 70, 0.10);
   padding: 0 12px;
   font-size: 16px;
   font-weight: 800;
-  color: var(--ink);
+  color: #5A3A18;
   text-align: center;
+  -webkit-appearance: none;
+  appearance: none;
 }
-.ex-unit { font-weight: 800; color: var(--ink-soft); margin-right: auto; }
+.ex-form-row input::placeholder { color: #C2AC86; font-weight: 800; }
+.ex-form-row input:focus { outline: none; border-color: #7FBF74; box-shadow: 0 2px 0 #CDE3C2, 0 0 0 3px rgba(134, 210, 94, 0.28); }
+.ex-form-row .btn { min-width: 104px; }
+.ex-unit { font-weight: 800; color: #8A6A3E; margin-right: auto; }
 
-/* 공부 탭 */
-.study-card { display: flex; flex-direction: column; gap: 10px; }
+/* 공부 탭 — 크림 서브카드 + 나뭇잎 체크박스 + 노란 진행 칩 */
+.study-card { display: flex; flex-direction: column; gap: 11px; }
 .kuri-row { display: flex; align-items: center; gap: 8px; }
-.kuri-row p { margin: 0; font-size: 15px; font-weight: 800; }
+.kuri-row p { margin: 0; font-size: 15px; font-weight: 800; color: #6B4A26; }
 .kuri-badge {
-  background: var(--pink);
+  background: linear-gradient(180deg, #FBD9E6 0%, #F4B6CE 100%);
   color: #87324F;
   font-weight: 800;
   font-size: 12px;
   border-radius: 999px;
-  padding: 3px 10px;
-  border: 1.5px solid #fff;
+  padding: 3px 11px;
+  border: 1.5px solid #E8A9C2;
+  box-shadow: 0 2px 0 #E5A3BC;
   white-space: nowrap;
 }
-.checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
 .study-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--paper-2);
-  border: 1.5px solid #E7D8B8;
-  border-radius: 13px;
-  padding: 9px 10px;
+  background: #FFFDF9;
+  border: 1.5px solid #EBDAB8;
+  border-radius: 16px;
+  padding: 10px 12px;
+  box-shadow: 0 2px 0 #F1E2C2, 0 3px 8px rgba(120, 90, 40, 0.05);
 }
-.study-item span { font-size: 14.5px; font-weight: 800; }
-.study-item.done span { text-decoration: line-through; color: #A79677; }
+.study-item.done { background: #FDFBF3; }
+.study-item span { font-size: 14.5px; font-weight: 800; color: #6E4A24; overflow-wrap: anywhere; }
+.study-item.done span { text-decoration: line-through; text-decoration-thickness: 2px; color: #A79677; }
 .study-progress-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.study-progress { font-size: 13px; font-weight: 800; color: #A0783E; }
+.study-progress {
+  display: inline-flex;
+  align-items: center;
+  background: #F3E5BA;
+  border: 1px solid #E6CC8E;
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #7A5C2E;
+  line-height: 1.6;
+}
+/* 공부 탭 초기화 버튼도 아이템 카드의 크림 알약 버튼과 같은 결로 */
+.study-progress-row .link-btn {
+  border: 1.5px solid #DFC89D;
+  background: #FFFDF7;
+  border-radius: 12px;
+  padding: 5px 10px;
+  min-height: 31px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #7A5329;
+  text-decoration: none;
+  box-shadow: 0 2px 0 #E9D5AE;
+}
+.study-progress-row .link-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #E9D5AE; }
 
 /* 옷장 카드 */
 .wardrobe { display: flex; flex-direction: column; gap: 10px; }
 .wd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.wd-title { margin: 0; font-size: 16px; font-weight: 800; }
-.wd-now { font-size: 12.5px; font-weight: 800; color: #A0783E; background: #FBF0D6; border: 1px solid #E7CF9C; border-radius: 999px; padding: 3px 10px; }
-.wd-step { margin: 0; font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.wd-title { margin: 0; font-size: 16px; font-weight: 800; color: #6B4A26; }
+.wd-now { font-size: 12px; font-weight: 800; color: #7A5C2E; background: #F3E5BA; border: 1px solid #E6CC8E; border-radius: 999px; padding: 2px 10px; }
+.wd-step { margin: 0; font-size: 13.5px; font-weight: 800; color: #6B4A26; }
 .wd-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .wd-opt {
   position: relative;
@@ -1349,15 +1384,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
   align-items: center;
   gap: 9px;
   text-align: left;
-  border: 2px solid #E7D8B8;
-  background: var(--paper-2);
-  border-radius: 14px;
+  border: 1.5px solid #EBDAB8;
+  background: #FFFDF9;
+  border-radius: 16px;
   padding: 9px 10px;
   min-height: 56px;
+  box-shadow: 0 2px 0 #F1E2C2, 0 3px 8px rgba(120, 90, 40, 0.05);
   -webkit-appearance: none;
   appearance: none;
 }
-.wd-opt.is-selected { border-color: var(--green-line); background: var(--green-soft); box-shadow: 0 0 0 2px rgba(127, 191, 116, 0.35); }
+.wd-opt.is-selected { border-color: #7FBF74; background: #EAF6E4; box-shadow: 0 0 0 2px rgba(127, 191, 116, 0.35), 0 2px 0 #CDE3C2; }
 .wd-opt.is-disabled { opacity: 0.62; cursor: not-allowed; }
 .wd-thumb {
   flex: 0 0 auto;
@@ -1422,31 +1458,32 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-decoration-skip-ink: none;
 }
 
-/* 다이얼로그 */
+/* 다이얼로그 — 2026-12-21 참조 디자인: 크림 카드 + 점선 내곽선, 입력칸은 크림 서브카드 */
 .dlg {
-  border: 2px solid var(--line-strong);
-  border-radius: 20px;
+  border: 1.5px solid #E2CCA5;
+  border-radius: 22px;
   padding: 0;
   width: min(92vw, 420px);
   max-height: 88vh;
   overflow: auto;
-  background: var(--paper-2);
+  background: linear-gradient(180deg, #FFFDF7 0%, #FBF5E6 100%);
   color: var(--ink);
-  box-shadow: 0 18px 50px rgba(60, 40, 10, 0.35);
+  box-shadow: 0 3px 0 #E9D5AE, 0 18px 50px rgba(60, 40, 10, 0.35);
 }
 .dlg::backdrop { background: rgba(60, 45, 25, 0.45); }
-.dlg form { padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
-.dlg h2 { margin: 0 0 2px; font-size: 17px; }
+.dlg form { padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.dlg h2 { margin: 0 0 2px; font-size: 17px; color: #6B4A26; }
 
-.field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 800; color: var(--ink-soft); min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 800; color: #7A5329; min-width: 0; }
 .field input[type="text"],
 .field input[type="date"],
 .field input[type="time"],
 .field select {
   height: 44px;
-  border-radius: 12px;
-  border: 2px solid var(--line);
-  background: #fff;
+  border-radius: 14px;
+  border: 1.5px solid #EBDAB8;
+  background: #FFFDF9;
+  box-shadow: inset 0 1px 2px rgba(150, 120, 70, 0.08);
   padding: 0 10px;
   font-size: 15px;
   font-weight: 700;
@@ -1456,6 +1493,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   -webkit-appearance: none;
   appearance: none;
 }
+.field input[type="text"]:focus,
+.field input[type="date"]:focus,
+.field input[type="time"]:focus,
+.field select:focus { outline: none; border-color: #7FBF74; box-shadow: 0 0 0 3px rgba(134, 210, 94, 0.28); }
 .field input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--green); margin: 0; }
 .check-line { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: var(--ink); }
 .field-row { display: flex; gap: 8px; }

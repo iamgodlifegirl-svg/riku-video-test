@@ -37,8 +37,8 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
    · 한 번 보면 sessionStorage(riku-opening-seen=1)로 기억해 같은 세션 재방문에서는 건너뛴다.
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
-const OPENING_SRC = 'media/opening/opening-basic.mp4?v=d686e076';
-const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=d686e076';
+const OPENING_SRC = 'media/opening/opening-basic.mp4?v=3a3561a2';
+const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=3a3561a2';
 const OPENING_KEY = 'riku-opening-seen';
 const OPENING_CROSS_SEC = 0.62;    // 영상 끝나기 이만큼 전에 아래 통합 아침 방송(01u)을 시작하고 오프닝을 fade-out(크로스페이드)
 const OPENING_FADE_MS = 420;       // 자연 전환 fade-out (styles.css .opening transition 0.42s 와 맞춤)

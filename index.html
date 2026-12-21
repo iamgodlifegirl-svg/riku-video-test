@@ -8,7 +8,7 @@
   <meta name="description" content="모여봐요 리쿠의 숲 — iPhone/iPad Safari 탭 상호작용 테스트용 웹 앱 (데모 데이터)">
   <title>모여봐요 리쿠의 숲 · 탭 상호작용 테스트</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A1%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=d686e076">
+  <link rel="stylesheet" href="styles.css?v=3a3561a2">
 </head>
 <body>
 <div class="app" id="app">
@@ -178,7 +178,7 @@
           <button type="button" data-home-go="wardrobe">옷장</button>
         </div>
       </div>
-      <p class="hint" id="homeHint">집 앞에서 <b>우체통</b>을 탭하면 오늘의 할 일 게시판이 열려요. <b>리쿠</b>를 탭하면 말을 걸고, <b>집 문</b>을 탭하면 집 안으로 들어가요. 집 안에서는 <b>옷장</b>에서 옷을 갈아입고 <b>나가기</b>로 나와요.</p>
+      <p class="hint" id="homeHint">집 앞에서 <b class="hl">우체통</b>을 탭하면 오늘의 할 일 게시판이 열려요. <b class="hl">리쿠</b>를 탭하면 말을 걸고, <b class="hl">집 문</b>을 탭하면 집 안으로 들어가요. 집 안에서는 <b class="hl">옷장</b>에서 옷을 갈아입고 <b class="hl">나가기</b>로 나와요.</p>
 
       <!-- 옷장 카드 (옷장 장면일 때만 표시) -->
       <div class="card wardrobe" id="wardrobeCard" hidden>
@@ -204,7 +204,7 @@
           <span class="ex-status" id="exStatus">아직 오늘 운동 기록이 없어요.</span>
           <button type="button" class="chk ex-chk" id="exChk" role="checkbox" aria-checked="false" aria-label="오늘 운동 완료"></button>
         </div>
-        <p class="hint">말풍선 안 <b>예!</b> 버튼을 누르면 오늘 운동 완료로 기록돼요. <b>리쿠</b>를 누르면 다시 물어봐요.</p>
+        <p class="hint">말풍선 안 <b class="hl">예!</b> 버튼을 누르면 오늘 운동 완료로 기록돼요. 오른쪽 <b class="hl">나뭇잎 체크</b>로도 켜고 끌 수 있고, <b class="hl">리쿠</b>를 누르면 다시 물어봐요.</p>
       </div>
       <form class="card ex-form" id="exForm" novalidate>
         <label class="ex-form-label" for="exMinutes">오늘 운동한 시간 기록하기</label>
@@ -229,7 +229,7 @@
           <span class="study-progress" id="studyProgress">0 / 4 완료</span>
           <button type="button" class="link-btn" id="studyResetBtn">오늘 공부 체크 초기화</button>
         </div>
-        <p class="hint">쿠리 말풍선을 탭하면 리쿠가 바로 오늘 공부를 몇 개 했는지 알려줘요. 항목을 체크하면 리쿠가 웃어 줘요.</p>
+        <p class="hint"><b class="hl">쿠리 말풍선</b>을 탭하면 리쿠가 바로 오늘 공부를 몇 개 했는지 알려줘요. 항목을 <b class="hl">체크</b>하면 리쿠가 웃어 줘요.</p>
       </div>
     </section>
   </main>
@@ -300,6 +300,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=d686e076"></script>
+<script src="app.js?v=3a3561a2"></script>
 </body>
 </html>

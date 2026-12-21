@@ -193,3 +193,16 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - **푸터(`.foot`)**: 가운데 정렬 갈색 문구, `데모 데이터 처음으로 되돌리기` 는 물결 밑줄(`underline wavy #C9B28B`).
 - 바뀐 파일: `styles.css`, `app.js`, `index.html`(캐시 버스터 `d686e076` — `styles.css`·`app.js`·`OPENING_SRC`·`OPENING_POSTER`), `README.md`, `work/opening-verify/opening_smoke.py`(배경 검사 갱신).
 - 테스트: `test-runner-playwright.py` 123/123 · `verify_final.py` 30/30 · `verify_gakuran.py` 25/25 · `verify_hook.py` 7/7 · `opening_smoke.py` 24/24 · `broadcast_verify.py` 30/30 모두 PASS. 390×844 dpr2 스크린샷 `work/ui-redesign-verify/shots/below-390.png`.
+
+## 2026-12-21 추가 12 — 홈·운동·공부 탭 UI 통일 (동물의 숲 스타일) + 기본 버튼 광택 제거
+- 스테이지 아래 남은 탭(홈 `[data-panel="home"]`·운동 `[data-panel="exercise"]`·공부 `[data-panel="study"]`)과 공용 스타일을 메인 탭 참조 디자인에 맞춰 통일했다. `.stage`·`.opening`·`.tabs`·`#mainMenu`·`#board` 와 기존 ID·클래스·동작은 그대로다.
+- **카드(`.card`)**: 옷장(`#wardrobeCard`)·운동 카드(`.exercise-card`)·운동 기록 폼(`#exForm`)·공부 카드(`.study-card`)에 아코디언과 같은 크림 카드(`#FFFDF7→#FBF5E6` 그라데이션·`border-radius: 22px`·`1.5px solid #E2CCA5`·아래 입술 `0 3px 0 #E9D5AE` + 부드러운 그림자)와 점선 내곽선(`::after`, `pointer-events: none`)을 적용. 자식 요소는 `position: relative; z-index: 1` 로 점선 위에 올린다.
+- **버튼(`.btn-primary` / `.btn-soft`)**: 모든 기본·보조 버튼을 크림 알약·초록 알약으로 통일(메인 상단 `+ 일정 / 할 일 추가`, 운동 `기록 저장`, 다이얼로그 `저장`/`취소`, 옷장 카드 버튼). 도아 님 지시(2026-12-21)로 윗면 흰 하이라이트·대각선 광택(`::before`/`::after`)은 넣지 않고 깔끔한 초록 그라데이션 `#74C752→#56AB35` + 아래 입술 `0 3px 0 #448C28` 만 쓴다.
+- **홈 탭 장면 바로가기(`.scene-switch`)**: 크림 3D 알약(`#FFFDF7`·`1.5px solid #DFC89D`·`0 2px 0 #E5D4B3`·글자 `#7A5329`)과 선택 상태(`.is-active`)는 초록 알약(광택 없는 `#74C752→#56AB35` 그라데이션·`0 2px 0 #448C28`·흰 굵은 글씨).
+- **운동 탭**: 완료 체크박스(`.ex-chk`)를 메인 `.item .chk` 와 같은 나뭇잎 체크박스로 통일(체크 = `media/leaf/leaf-press.png` + 흰 `✓`, 미체크 = 크림 원 + 옅은 잎 실루엣). `#exMinutes` 입력칸은 크림 서브카드(`#FFFDF9`·`1.5px solid #EBDAB8`·`border-radius: 16px`·아래 입술) + 초록 포커스 링. 질문·상태·체크박스는 한 줄(질문 왼쪽·상태+나뭇잎 체크 오른쪽) 유지, 상태 글씨에 `word-break: keep-all`.
+- **공부 탭**: `.study-item` 을 `.item` 과 같은 크림 서브카드(`#FFFDF9`·`1.5px solid #EBDAB8`·`border-radius: 16px`·아래 입술)로, 체크박스는 나뭇잎 체크박스, `쿠리` 배지는 핑크 그라데이션 입술 알약, 진행률(`2 / 4 완료`)은 노란 알약 칩, `오늘 공부 체크 초기화` 는 크림 알약 버튼.
+- **다이얼로그(`.dlg`)**: 크림 그라데이션·`22px` 둥근 모서리·아래 입술, 입력칸(`.field input`·`select`)은 크림 서브카드 + 초록 포커스 링.
+- **힌트(`.hint`)**: 홈(`#homeHint`)·운동·공부 힌트의 핵심 낱말(`우체통`·`리쿠`·`집 문`·`옷장`·`나가기` / `예!`·`나뭇잎 체크`·`리쿠` / `쿠리 말풍선`·`체크`)에 `<b class="hl">` 연노랑 형광펜 강조(`#FBE7A8`), `.hint` 에 `word-break: keep-all`.
+- 참고: 이 앱에는 `+ 공부 추가` 버튼과 `.ex-history`(운동 기록 목록) 요소가 원래 없어 해당 스타일은 추가하지 않았다(새 기능은 만들지 않음).
+- 바뀐 파일: `styles.css`, `index.html`(힌트 `.hl` 3곳·캐시 버스터 `3a3561a2`), `app.js`(캐시 버스터 `3a3561a2` — `OPENING_SRC`·`OPENING_POSTER`), `README.md`, `work/riku-forest-web-shots3/test-runner-playwright.py`(운동 완료 체크박스 검사를 나뭇잎 스타일로 갱신).
+- 테스트: `test-runner-playwright.py` 123/123 · `verify_final.py` 30/30 · `verify_gakuran.py` 25/25 · `verify_hook.py` 7/7 · `opening_smoke.py` 24/24 · `broadcast_verify.py` 30/30 모두 PASS. 390×844 dpr2 스크린샷 `work/ui-tabs-verify/shots/final/`.
