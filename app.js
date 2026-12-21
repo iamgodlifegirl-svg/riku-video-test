@@ -27,6 +27,20 @@ const STORAGE_KEY = 'riku-forest-web-test/v2';
      [편집자 모드 해제] 버튼은 저장값과 URL 의 edit 값을 함께 지운다. */
 const EDITOR_KEY = 'riku-editor';
 const DEPLOY_NOTICE = '아직 준비 중입니다';
+
+/* ── 오프닝 영상 ──
+   · 앱을 열면 화면 전체(fixed) 오버레이에서 media/opening/opening-basic.mp4(1280×720 · 60fps · 약 6.97초)를 재생하고,
+     끝나면 지금의 첫 장면(주민센터 안내방송 01)으로 자연스럽게 잇는다.
+   · 오프닝 끝 6.3~7.0초에 아이리스 클로즈가 영상 안에 이미 들어 있으므로 앱의 아이리스(runWithIris)는 다시 적용하지 않는다.
+   · 한 번 보면 sessionStorage(riku-opening-seen=1)로 기억해 같은 세션 재방문에서는 건너뛴다.
+     ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
+   · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
+const OPENING_SRC = 'media/opening/opening-basic.mp4';
+const OPENING_POSTER = 'media/opening/opening-poster.jpg';
+const OPENING_KEY = 'riku-opening-seen';
+const OPENING_CROSS_SEC = 0.62;    // 영상 끝나기 이만큼 전에 아래 01 첫 장면을 시작하고 오버레이를 fade-out(크로스페이드)
+const OPENING_FADE_MS = 420;       // 자연 전환 fade-out (styles.css .opening transition 0.42s 와 맞춤)
+const OPENING_SKIP_FADE_MS = 180;  // 탭 건너뛰기 fade-out
 let editorOn = (() => {
   let q = null;
   try { q = new URLSearchParams(location.search).get('edit'); } catch (err) { q = null; }
@@ -301,6 +315,8 @@ const mailBadge = $('#mailBadge');
 const mailCount = $('#mailCount');
 const burstLayer = $('#burstLayer');
 const tapPlay = $('#tapPlay');
+const openingEl = $('#opening');
+const openingHint = $('#openingHint');
 const overlayToggle = $('#overlayToggle');
 const accHost = $('[data-acc-host="main"]');
 const wardrobeCard = $('#wardrobeCard');
@@ -2660,6 +2676,173 @@ function maybeIdleReaction() {
 }
 ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, resetIdleTimer, { passive: true }));
 
+/* ─────────────────────────── 오프닝 영상 (첫 진입 / ?opening=1) ─────────────────────────── */
+
+let openingActive = false;
+let openingVideoEl = null;
+let openingRaf = 0;
+let openingAppStarted = false;
+let openingBlocked = false;
+let openingHintTimer = 0;
+
+function openingForced() {
+  try { return new URLSearchParams(location.search).get('opening') === '1'; } catch (err) { return false; }
+}
+function openingSeen() {
+  try { return sessionStorage.getItem(OPENING_KEY) === '1'; } catch (err) { return false; }
+}
+function markOpeningSeen() {
+  try { sessionStorage.setItem(OPENING_KEY, '1'); } catch (err) { /* Safari 사생활 보호 모드 등 저장이 막힌 경우 */ }
+}
+function shouldPlayOpening() {
+  if (openingForced()) return true;
+  return !openingSeen();
+}
+
+function showOpeningHint(text, dimAfter) {
+  if (!openingHint) return;
+  clearTimeout(openingHintTimer);
+  openingHint.textContent = text;
+  openingHint.hidden = false;
+  openingHint.classList.remove('is-dim');
+  if (dimAfter) {
+    openingHintTimer = setTimeout(() => { if (!openingBlocked) openingHint.classList.add('is-dim'); }, dimAfter);
+  }
+}
+
+/* 오프닝 오버레이·영상 DOM 정리 */
+function teardownOpening() {
+  clearTimeout(openingHintTimer);
+  if (openingRaf) { cancelAnimationFrame(openingRaf); openingRaf = 0; }
+  if (openingHint) { openingHint.hidden = true; openingHint.classList.remove('is-dim'); }
+  const v = openingVideoEl;
+  openingVideoEl = null;
+  if (v) {
+    try { v.pause(); } catch (err) { /* noop */ }
+    try { v.removeAttribute('src'); v.load(); } catch (err) { /* noop */ }
+    v.remove();
+  }
+}
+
+/* 아래 첫 장면(메인 탭 아침 방송 01) 시작. 오프닝이 이미 01을 시작한 경우 한 번만 실행 */
+function startFirstSceneUnderOpening() {
+  if (openingAppStarted) return;
+  openingAppStarted = true;
+  enterMainTab();
+}
+
+function revealFirstScene(mode) {
+  if (!openingActive) return;
+  openingActive = false;
+  markOpeningSeen();
+  startFirstSceneUnderOpening();
+  const wait = mode === 'skip' ? OPENING_SKIP_FADE_MS : OPENING_FADE_MS;
+  openingEl.classList.remove('is-leaving', 'is-skip');
+  if (mode === 'skip') openingEl.classList.add('is-skip');
+  void openingEl.offsetWidth;                  // transition 재시작
+  openingEl.classList.add('is-leaving');
+  setTimeout(() => {
+    openingEl.hidden = true;
+    openingEl.classList.remove('is-leaving', 'is-skip');
+    teardownOpening();
+  }, wait + 40);
+}
+
+/* 영상 로드 실패·재생 불가 폴백: 오버레이를 즉시 닫고 첫 장면으로 */
+function finishOpeningNow() {
+  if (!openingActive) return;
+  openingActive = false;
+  markOpeningSeen();
+  startFirstSceneUnderOpening();
+  openingEl.hidden = true;
+  openingEl.classList.remove('is-leaving', 'is-skip');
+  teardownOpening();
+}
+
+function openingMonitor() {
+  openingRaf = 0;
+  if (!openingActive) return;
+  const v = openingVideoEl;
+  if (!v) return;
+  const d = v.duration;
+  if (v.ended || (isFinite(d) && d > 0 && d - v.currentTime <= OPENING_CROSS_SEC)) {
+    revealFirstScene('natural');
+    return;
+  }
+  openingRaf = requestAnimationFrame(openingMonitor);
+}
+
+function tryPlayOpening() {
+  const v = openingVideoEl;
+  if (!v) return;
+  let p;
+  try { p = v.play(); } catch (err) { p = null; }
+  if (p && typeof p.then === 'function') {
+    p.then(() => {
+      if (!openingActive) return;
+      openingBlocked = false;
+      showOpeningHint('탭하면 건너뛰기', 2200);
+      if (!openingRaf) openingRaf = requestAnimationFrame(openingMonitor);
+    }).catch(() => {
+      if (!openingActive) return;
+      // iOS 저전력 모드 등으로 자동 재생이 막히면 첫 탭이 '재생 시작'이 되게 안내한다
+      openingBlocked = true;
+      showOpeningHint('탭해서 재생', 0);
+    });
+  } else if (openingActive && !openingRaf) {
+    openingRaf = requestAnimationFrame(openingMonitor);
+  }
+}
+
+function startOpening() {
+  openingActive = true;
+  openingBlocked = false;
+  openingAppStarted = false;
+  openingEl.hidden = false;
+  openingEl.classList.remove('is-leaving', 'is-skip');
+  showOpeningHint('탭하면 건너뛰기', 2600);
+  const v = document.createElement('video');
+  openingVideoEl = v;
+  v.id = 'openingVideo';
+  v.className = 'opening-video';
+  v.muted = true;
+  v.defaultMuted = true;
+  v.playsInline = true;
+  v.setAttribute('muted', '');
+  v.setAttribute('playsinline', '');
+  v.setAttribute('webkit-playsinline', '');
+  v.autoplay = true;
+  v.preload = 'auto';
+  v.setAttribute('disablepictureinpicture', '');
+  v.setAttribute('controlslist', 'nodownload noplaybackrate noremoteplayback');
+  v.setAttribute('aria-label', '모여봐요 리쿠의 숲 오프닝');
+  v.poster = OPENING_POSTER;
+  v.src = OPENING_SRC;
+  openingEl.insertBefore(v, openingHint);
+  v.addEventListener('ended', () => { if (openingActive) revealFirstScene('natural'); });
+  v.addEventListener('error', () => { if (openingActive) finishOpeningNow(); });
+  tryPlayOpening();
+}
+
+function onOpeningTap() {
+  if (!openingActive) return;
+  const v = openingVideoEl;
+  // 자동재생이 막혀 멈춰 있으면 이 탭은 건너뛰기가 아니라 재생 시작
+  if (openingBlocked && v && v.paused) {
+    openingBlocked = false;
+    tryPlayOpening();
+    return;
+  }
+  revealFirstScene('skip');
+}
+
+if (openingEl) {
+  openingEl.addEventListener('click', onOpeningTap);
+  openingEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpeningTap(); }
+  });
+}
+
 /* ─────────────────────────── 시작 ─────────────────────────── */
 
 let lastDayKey = todayKey();
@@ -2683,8 +2866,9 @@ function init() {
   });
   $$('.panel').forEach((p) => { p.hidden = p.dataset.panel !== 'main'; });
 
-  /* 첫 진입: 메인 탭 아침 방송 01 → 02 루프 */
-  enterMainTab();
+  /* 첫 진입: 오프닝 영상이 있으면 먼저 재생(끝나면/건너뛰면 그 안에서 메인 탭 아침 방송 01 시작), 아니면 바로 메인 탭 아침 방송 */
+  if (openingEl && shouldPlayOpening()) startOpening();
+  else enterMainTab();
 
   /* 시계·디데이 1초마다 갱신 (자정이 지나면 날짜·D-day 갱신 + 못 끝낸 할 일 다음날로 이월) */
   setInterval(() => {

@@ -127,3 +127,12 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 
 
 
+## 2026-12-21 추가 4 — 오프닝 영상 연결 · 로고 알약 박스 제거
+- **오프닝 영상**: 앱을 열면 화면 전체(`position: fixed`) 오버레이에서 `media/opening/opening-basic.mp4`(기본 복, 1280×720·60fps·약 6.97초)가 재생되고, 끝나면 지금의 첫 장면(주민센터 안내방송 01)으로 넘어간다. 오프닝 끝에 아이리스 클로즈가 영상 안에 이미 들어 있어 앱의 아이리스를 다시 적용하지 않는다.
+  - 영상은 16:9 원본 비율 그대로 `object-fit: contain`(잘림 없음). 세로 화면의 남는 위아래는 같은 대표 프레임(`media/opening/opening-poster.jpg`)을 흐리게 깐 backdrop 으로 채운다. 앱 본문의 높이·비율·여백은 바꾸지 않았다.
+  - 영상이 끝나기 약 0.62초 전에 아래 01 첫 장면을 시작하고 오버레이를 0.42초에 걸쳐 fade-out(크로스페이드)한다.
+  - 오프닝 중 탭(클릭·Enter/Space)하면 건너뛰고 바로 첫 장면으로 간다. `muted playsinline autoplay` + 자동재생이 막히면(iOS 저전력 모드 등) "탭해서 재생" 안내가 뜨고 첫 탭으로 재생을 시작한다(그 다음 탭이 건너뛰기). 영상 로드 실패 시 오버레이를 닫고 첫 장면으로 폴백한다.
+  - 한 번 보면 `sessionStorage['riku-opening-seen']='1'` 로 기억해 같은 세션 재방문에서는 건너뛴다. 강제로 다시 볼 때는 `?opening=1`(편집자 모드는 `?opening=1&edit=1`).
+  - 오프닝 `<video id="openingVideo">` 는 재생 중에만 JS가 만들어 붙이고 끝나면 제거하므로 평소 페이지의 `<video>` 는 `#bgVideo` 1개 그대로다.
+- **상단 로고 알약 박스 제거**: `.logo-pill` 의 배경 그라데이션·테두리·그림자·둥근 상자를 없앴다(테두리 두께와 안쪽 여백은 투명하게 유지해 로고 크기·아래 레이아웃 위치는 그대로).
+- 테스트: 오프닝 스모크 `work/opening-verify/opening_smoke.py`(로컬/라이브), 회귀 4종(`test-runner-playwright.py`·`verify_final.py`·`verify_gakuran.py`·`verify_hook.py`)은 오프닝을 이미 본 세션(`sessionStorage`)으로 보고 실행한다. 캐시 버스터 `21a80897`.
