@@ -18,6 +18,32 @@
 /* ─────────────────────────── 상수 · 설정 ─────────────────────────── */
 
 const STORAGE_KEY = 'riku-forest-web-test/v2';
+
+/* ── 편집자 모드 / 배포 모드 ──
+   · 편집자 모드: URL ?edit=1 (또는 localStorage riku-editor=1) — 옷 카드로 실제 갈아입기, 메뉴 글자 연필 편집.
+   · 배포 모드: 일반 링크(플래그 없음) — 드레스룸은 그대로 보이지만 옷 카드·갈아입기는 "아직 준비 중입니다" 토스트만 띄우고
+     옷을 바꾸지 않는다. 편집자 전용 UI(연필 편집 버튼)는 숨긴다.
+   · ?edit=1 / ?edit=0 은 localStorage(riku-editor)에 기억해 새로고침·탭 이동에도 유지된다.
+     [편집자 모드 해제] 버튼은 저장값과 URL 의 edit 값을 함께 지운다. */
+const EDITOR_KEY = 'riku-editor';
+const DEPLOY_NOTICE = '아직 준비 중입니다';
+let editorOn = (() => {
+  let q = null;
+  try { q = new URLSearchParams(location.search).get('edit'); } catch (err) { q = null; }
+  if (q === '1') { try { localStorage.setItem(EDITOR_KEY, '1'); } catch (err) { /* noop */ } return true; }
+  if (q === '0') { try { localStorage.removeItem(EDITOR_KEY); } catch (err) { /* noop */ } return false; }
+  try { return localStorage.getItem(EDITOR_KEY) === '1'; } catch (err) { return false; }
+})();
+function isEditorMode() { return editorOn; }
+function stripEditParam() {
+  try {
+    const u = new URL(location.href);
+    if (!u.searchParams.has('edit')) return;
+    u.searchParams.delete('edit');
+    history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+  } catch (err) { /* noop */ }
+}
+
 const TABS = ['main', 'home', 'exercise', 'study'];
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 /* 브리핑 메뉴 버튼 제목 기본값 — 연필 버튼으로 편집한 값은 state.menuLabels에 저장된다 */
@@ -240,6 +266,7 @@ const clockDate = $('#clockDate');
 const skipBtn = $('#skipBtn');
 const mainMenu = $('#mainMenu');
 const menuEditBtn = $('#menuEdit');
+const editorOffBtn = $('#editorOff');
 const mmToday = $('#mmToday');
 const mmTodos = $('#mmTodos');
 const mmWeek = $('#mmWeek');
@@ -1177,6 +1204,7 @@ function setMenuEditUI(on) {
   }
 }
 function startMenuEdit() {
+  if (!isEditorMode()) return;        // 연필 편집은 편집자 모드에서만
   if (ui.menuEditing) return;
   ui.menuEditing = true;
   ui.menuLabelsBackup = (state.menuLabels || MENU_DEFAULT_LABELS).slice();
@@ -1221,8 +1249,41 @@ if (menuEditBtn) {
   menuEditBtn.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!isEditorMode()) return;
     if (ui.menuEditing) endMenuEdit(true);
     else startMenuEdit();
+  });
+}
+/* 편집자 모드 UI 동기화 — body.is-editor 클래스, 연필 편집 버튼·해제 버튼 표시 여부 */
+function syncEditorUI() {
+  document.body.classList.toggle('is-editor', editorOn);
+  if (menuEditBtn) {
+    menuEditBtn.hidden = !editorOn;
+    if (!editorOn) setMenuEditUI(false);
+  }
+  if (editorOffBtn) editorOffBtn.hidden = !editorOn;
+  if (!editorOn) stripEditParam();    // ?edit=0 이나 해제 뒤에는 일반 링크로 정리
+}
+function setEditorMode(on) {
+  editorOn = !!on;
+  try {
+    if (editorOn) localStorage.setItem(EDITOR_KEY, '1');
+    else localStorage.removeItem(EDITOR_KEY);
+  } catch (err) { /* noop */ }
+  if (!editorOn) {
+    stripEditParam();
+    if (ui.menuEditing) endMenuEdit(false);
+    // 드레스룸이 편집자 모드에서 막 갈아입은 상태(wardrobe-done)였다면 배포 모드의 기본 대기 상태로 돌려 둔다(옷 자체는 저장값 그대로)
+    if (ui.homePhase === 'wardrobe-done') { ui.homePhase = 'wardrobe-preview'; ui.wardrobeSel = state.outfit; ui.dressroomSel = null; }
+  }
+  syncEditorUI();
+  applyOverlays();
+}
+if (editorOffBtn) {
+  editorOffBtn.addEventListener('click', () => {
+    if (!isEditorMode()) return;
+    setEditorMode(false);
+    showToast('편집자 모드를 해제했어요 — 일반 배포 모드로 보여요');
   });
 }
 mainMenu.addEventListener('keydown', (e) => {
@@ -1330,6 +1391,7 @@ function exitHouse() {
    하단 [갈아입기] 버튼은 고른 옷이 지금 옷과 다를 때만 바꾼다.
    전환 연출(19 빙글 → 20 완료 포즈 → 미세 바운스) 없이 — 드레스룸 가운데 캐릭터는 그 옷의 정지 이미지(front-still.png)로 즉시 바뀐다. */
 function changeOutfit(opts = {}) {
+  if (!isEditorMode()) { showToast(DEPLOY_NOTICE); return; }   // 배포 모드: 옷은 바뀌지 않고 안내만
   const target = ui.wardrobeSel;
   if (!target) return;
   if (!opts.fromCard && target === state.outfit) {
@@ -2464,6 +2526,7 @@ drTabs.addEventListener('click', (e) => {
 dressroomEl.addEventListener('click', (e) => {
   const it = e.target.closest('[data-dr-item]');
   if (!it || it.hidden || !it.dataset.outfit) return;
+  if (!isEditorMode()) { showToast(DEPLOY_NOTICE); return; }   // 배포 모드: 카드 선택·갈아입기 없이 "아직 준비 중입니다"만
   if (ui.homePhase === 'wardrobe-change') return;      // 갈아입는 중에는 다른 아이콘 무시
   const idx = Number(it.dataset.drItem);
   ui.dressroomSel = idx;
@@ -2602,6 +2665,7 @@ function maybeIdleReaction() {
 let lastDayKey = todayKey();
 
 function init() {
+  syncEditorUI();                 // ?edit=1/localStorage 편집자 모드 표시 반영(배포 모드면 연필 버튼 숨김)
   updateStageScale();
   renderDday();
   renderClock();

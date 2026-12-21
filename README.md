@@ -118,4 +118,12 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - **옷별 장면 영상 교체 훅**: 장면 재생(`setVideo`)이 `state.outfit` 에 맞춰 `media/NN_…_<옷이름>.mp4`(옷 이름 `basic`·`mint`·`gakuran`, 나중에 `red-raglan`)를 쓸 수 있도록 준비했다. 어떤 클립에 옷 버전이 있는지는 `media/scene-outfits.json` 의 `outfits[<옷이름>]` 배열에 원래 클립 파일명으로 적는다(지금은 비어 있어 동작·요청 모두 이전과 같고, 없는 파일을 찔러 보는 404 요청도 없다). 적은 파일이 없어 영상 오류가 나면 토스트 없이 원래 클립으로 조용히 폴백한다.
 - 테스트: `work/riku-forest-web-shots3/test-runner-playwright.py` 105건 · `work/_iris-verify/verify_final.py` 30건 · `work/gakuran/verify_gakuran.py` 25건 · 훅 검증 `work/outfit-scene-hook/verify_hook.py` 7건 모두 통과.
 
+## 2026-12-21 추가 3 — 편집자 모드 · 배포 모드 분리
+- **편집자 모드**: 주소 뒤에 `?edit=1` 을 붙여 연다(예: `https://iamgodlifegirl-svg.github.io/riku-video-test/?edit=1`). 켜지면 `localStorage['riku-editor']='1'` 에 기억해 새로고침·탭 이동에도 유지되고, `body.is-editor` 클래스가 붙는다.
+  - 편집자 모드에서만: 드레스룸 옷 카드를 탭하면 그 옷으로 실제로 갈아입고(`state.outfit` 저장·토스트·말풍선), 브리핑 메뉴 왼쪽 위 **연필(메뉴 글자 편집)** 버튼이 보인다.
+  - 헤더 오른쪽 위 **편집자 모드 해제** 버튼(`#editorOff`)을 누르면 저장값과 URL 의 `edit` 값을 지우고 배포 모드로 돌아간다. `?edit=0` 으로 열어도 꺼진다.
+- **배포 모드(일반 링크, 플래그 없음)**: 드레스룸·옷 카드·돌아가기/갈아입기 버튼은 그대로 보이지만, 옷 카드나 `갈아입기` 를 눌러도 옷이 바뀌지 않고 토스트 **"아직 준비 중입니다"** 만 2.4초 뜬다(선택 테두리·저장·말풍선·축하 효과 없음). 연필 편집 버튼과 편집자 모드 해제 버튼은 숨겨진다.
+- 옷별 장면 영상 훅(`state.outfit` + `media/scene-outfits.json` + `_<옷이름>.mp4`)은 그대로 유지된다.
+
+
 
