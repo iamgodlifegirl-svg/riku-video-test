@@ -37,8 +37,8 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
    · 한 번 보면 sessionStorage(riku-opening-seen=1)로 기억해 같은 세션 재방문에서는 건너뛴다.
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
-const OPENING_SRC = 'media/opening/opening-basic.mp4?v=4caccbad';
-const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=4caccbad';
+const OPENING_SRC = 'media/opening/opening-basic.mp4?v=fe23199e';
+const OPENING_POSTER = 'media/opening/opening-poster.jpg?v=fe23199e';
 const OPENING_KEY = 'riku-opening-seen';
 const OPENING_CROSS_SEC = 0.62;    // 영상 끝나기 이만큼 전에 아래 통합 아침 방송(01u)을 시작하고 오프닝을 fade-out(크로스페이드)
 const OPENING_FADE_MS = 420;       // 자연 전환 fade-out (styles.css .opening transition 0.42s 와 맞춤)
@@ -649,11 +649,11 @@ function getBroadcastLines() {
   // autoMs: 0 — 말풍선 자체 자동 넘김 타이머는 끄고, broadcastSync 가 01u 영상 시각에 맞춰 넘긴다.
   // onEnter 는 줄이 뜰 때마다(자동·탭 모두) broadcastSync 의 예비 타이머를 다시 잡는다.
   return [
-    { name: '리쿠', text: greet, autoMs: 0, onEnter: () => broadcastLineEntered(0) },
-    { name: '리쿠', text: () => { const n = state.events.length; return n > 0 ? `오늘의 일정은 ${n}개!` : '오늘은 나의 인생처럼 쵼쵸~니~'; }, autoMs: 0, onEnter: () => broadcastLineEntered(1) },
-    { name: '리쿠', text: () => { const remain = remainingTodos(); return remain > 0 ? `할 일은 ${remain}개 있어요!` : '할 일을 모두 끝냈어요!'; }, autoMs: 0, onEnter: () => broadcastLineEntered(2) },
+    { name: 'リク', text: greet, autoMs: 0, onEnter: () => broadcastLineEntered(0) },
+    { name: 'リク', text: () => { const n = state.events.length; return n > 0 ? `오늘의 일정은 ${n}개!` : '오늘은 나의 인생처럼 쵼쵸~니~'; }, autoMs: 0, onEnter: () => broadcastLineEntered(1) },
+    { name: 'リク', text: () => { const remain = remainingTodos(); return remain > 0 ? `할 일은 ${remain}개 있어요!` : '할 일을 모두 끝냈어요!'; }, autoMs: 0, onEnter: () => broadcastLineEntered(2) },
     {
-      name: '리쿠',
+      name: 'リク',
       text: closing,
       autoMs: 0,
       onEnter: () => {
@@ -675,23 +675,23 @@ function getBroadcastLines() {
 function getRikuHomeLines() {
   const remain = remainingTodos();
   return [
-    { name: '리쿠', text: remain > 0 ? `오늘의 할 일이 ${remain}개 남았어!` : '오늘의 할 일을 모두 끝냈어! 최고야!' },
+    { name: 'リク', text: remain > 0 ? `오늘의 할 일이 ${remain}개 남았어!` : '오늘의 할 일을 모두 끝냈어! 최고야!' },
   ];
 }
 function getInteriorLines() {
   return [
-    { name: '리쿠', text: '이게 우리 집이야! 편하게 구경해~' },
-    { name: '리쿠', text: '옷장을 누르면 옷을 갈아입을 수 있어!' },
+    { name: 'リク', text: '이게 우리 집이야! 편하게 구경해~' },
+    { name: 'リク', text: '옷장을 누르면 옷을 갈아입을 수 있어!' },
   ];
 }
 function getWardrobeLines() {
   return [
-    { name: '리쿠', text: '옷장이야. 어떤 옷으로 갈아입을까?' },
+    { name: 'リク', text: '옷장이야. 어떤 옷으로 갈아입을까?' },
   ];
 }
 function getExerciseQuestionLines() {
   return [
-    { name: '리쿠', text: '오늘 운동 끝나셨나요?' },
+    { name: 'リク', text: '오늘 운동 끝나셨나요?' },
   ];
 }
 function getKuriLines() {
@@ -703,8 +703,8 @@ function getRikuStudyLines() {
   const total = state.study.length;
   const done = state.study.filter((s) => s.done).length;
   return [
-    { name: '리쿠', text: total ? `오늘 공부 ${total}개 중 ${done}개 했어!` : '오늘 공부 항목이 아직 없어!' },
-    { name: '리쿠', text: (total && done === total) ? '전부 끝냈어! 정말 대단해! 🎉' : '아래 체크리스트에서 남은 걸 확인해 보자!' },
+    { name: 'リク', text: total ? `오늘 공부 ${total}개 중 ${done}개 했어!` : '오늘 공부 항목이 아직 없어!' },
+    { name: 'リク', text: (total && done === total) ? '전부 끝냈어! 정말 대단해! 🎉' : '아래 체크리스트에서 남은 걸 확인해 보자!' },
   ];
 }
 
@@ -1665,11 +1665,11 @@ function changeOutfit(opts = {}) {
   applyOverlays();                      // renderWardrobe → syncDressroomChar: 그 옷의 정면 정지 이미지(front-still.png)로 즉시 교체
   if (target === 'gakuran') {
     burst('confetti');
-    showBubble([{ name: '리쿠', text: '완료! 가쿠란으로 갈아입었어!' }], { burstPop: true });
+    showBubble([{ name: 'リク', text: '완료! 가쿠란으로 갈아입었어!' }], { burstPop: true });
     showToast('가쿠란으로 갈아입었어요');
   } else if (target === 'mint') {
     burst('confetti');
-    showBubble([{ name: '리쿠', text: '완료! 민트 후드로 갈아입었어! 정말 잘 어울려~ 🎉' }], { burstPop: true });
+    showBubble([{ name: 'リク', text: '완료! 민트 후드로 갈아입었어! 정말 잘 어울려~ 🎉' }], { burstPop: true });
     showToast('민트 후드로 갈아입었어요');
   } else {
     showToast('기본 복으로 갈아입었어요');
@@ -1727,8 +1727,9 @@ function enterExerciseTab() {
   if (rec && rec.done) {
     ui.exPhase = 'loop';
     applyOverlays();
-    player.play(['12'], { loop: true });
-    showBubble([{ name: '리쿠', text: '오늘 운동 완료! 정말 멋져!' }]);
+    // 2026-12-21 도아 님 지시: 오늘 운동 완료가 체크된 동안에는 박수 리액션을 계속 반복한다(운동 영상 12 대신)
+    player.play(['r-exercise'], { loop: true });
+    showBubble([{ name: 'リク', text: '오늘 운동 완료! 정말 멋져!' }]);
     return;
   }
   askExercise();
@@ -1750,6 +1751,14 @@ function askExercise() {
   });
 }
 
+/* 운동 완료 체크를 해제했을 때: 질문 말풍선과 “예!” 버튼은 그대로 보여 주고 운동 영상(12)으로 바로 반복 복귀 */
+function resumeExerciseLoop() {
+  ui.exPhase = 'loop';
+  showBubble(getExerciseQuestionLines(), { sticky: true, noNext: true, inlineBtn: true });
+  applyOverlays();
+  player.play(['12'], { loop: true });
+}
+
 function exerciseDone(minutes) {
   const key = todayKey();
   const rec = state.exercise[key] || { minutes: null, done: false };
@@ -1759,9 +1768,10 @@ function exerciseDone(minutes) {
   saveState();
   renderExercise();
   ui.exPhase = 'loop';
-  player.play(['r-exercise', '12'], { loop: true });
+  // 2026-12-21 도아 님 지시: 운동 완료를 체크하면 체크 해제 전까지 박수 리액션을 계속 반복한다
+  player.play(['r-exercise'], { loop: true });
   burst('flower');
-  showBubble([{ name: '리쿠', text: minutes ? `오늘 운동 ${minutes}분 완료! 정말 멋져요!` : '와! 오늘 운동 완료! 정말 멋져요!' }], { burstPop: true });
+  showBubble([{ name: 'リク', text: minutes ? `오늘 운동 ${minutes}분 완료! 정말 멋져요!` : '와! 오늘 운동 완료! 정말 멋져요!' }], { burstPop: true });
   applyOverlays();   // 말풍선 속 “예!” 버튼 숨김
   showToast(minutes ? '오늘 운동 기록을 저장했어요' : '오늘 운동 완료로 기록했어요');
 }
@@ -1786,7 +1796,7 @@ function renderExercise() {
   }
 }
 
-/* 체크박스로 오늘 운동 완료를 켜고 끄기 — 켜면 완료 기록, 끄면 기록 취소 후 질문 말풍선으로 복귀 */
+/* 체크박스로 오늘 운동 완료를 켜고 끄기 — 켜면 완료 기록과 박수 반복, 끄면 기록 취소 후 운동 영상(12)으로 바로 복귀 */
 function toggleExerciseDone() {
   const key = todayKey();
   const rec = state.exercise[key];
@@ -1795,7 +1805,7 @@ function toggleExerciseDone() {
     saveState();
     renderExercise();
     if (ui.tab === 'exercise') {
-      askExercise();
+      resumeExerciseLoop();
       showToast('오늘 운동 완료를 취소했어요');
     }
     return;
@@ -1850,7 +1860,7 @@ function toggleStudy(id) {
     player.play(['r-smile', base], { loop: true });
     if (allStudyDone()) {
       burst('applause');
-      showBubble([{ name: '리쿠', text: '오늘 공부 전부 끝냈어! 정말 대단해! 🎉' }], { burstPop: true });
+      showBubble([{ name: 'リク', text: '오늘 공부 전부 끝냈어! 정말 대단해! 🎉' }], { burstPop: true });
     }
   } else {
     ui.studyPhase = 'kuri';
@@ -2156,7 +2166,7 @@ function playTodoClap() {
 }
 
 function playCelebrate() {
-  const line = [{ name: '리쿠', text: '오늘의 할 일을 모두 끝냈어! 정말 잘했어! 🎉' }];
+  const line = [{ name: 'リク', text: '오늘의 할 일을 모두 끝냈어! 정말 잘했어! 🎉' }];
   // 축하 클립(08 집 앞 → 16 → 17 광장)은 홈(집 앞)에서만 재생한다.
   // 주민센터(메인) 등 다른 탭에서는 축하 장면을 틀지 않고 말풍선·박수만 보여 준다.
   if (ui.tab !== 'home') {

@@ -174,3 +174,11 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - 맞춤법 공백만 정리: `나 사랑 많아`, `세상에 시간이 있는 거 신기하다`, `인간은 계속 성장할 수 있는 게 아름답네` (나머지 의도된 말투는 그대로).
 - `fitBubble()` 37종 전부 390×844 dpr2에서 넘침·잘림·이름표/화살표 겹침 없음(`work/broadcast-verify/bubble_fit_check.py` 12/12).
 - 바뀐 파일: `app.js`, `index.html`(캐시 버스터 `4caccbad` — `styles.css`·`app.js`·`OPENING_SRC`·`OPENING_POSTER`), `README.md`.
+
+## 2026-12-21 추가 10 — 운동 완료 시 박수 유지 · 해제 시 운동 영상 복귀 + 말풍선 이름표 “リク” (도아 님 지시)
+- **운동 완료 체크(`done`) 중에는 계속 박수**: `"오늘 운동 했어요"` 체크(말풍선 속 `예!` 또는 기록 카드 오른쪽 체크박스)를 켜면 `reaction_exercise-clap.mp4`(`r-exercise`)를 `{ loop: true }`로 반복 재생한다. 기존에는 박수 리액션 1회(4초) 뒤 `12_exercise_loop.mp4`로 넘어갔다.
+- **운동 탭 재진입**: 완료가 체크된 상태로 다른 탭에 갔다가 운동 탭으로 돌아오면 `enterExerciseTab()`도 `['r-exercise']`를 `{ loop: true }`로 재생한다(운동 영상 12 대신) + “오늘 운동 완료! 정말 멋져!” 말풍선.
+- **체크 해제**: 기록 카드 오른쪽 체크박스를 해제하면 완료 기록을 지우고, 질문 말풍선(“오늘 운동 끝나셨나요?” + 말풍선 안 `예!` 버튼)은 그대로 보여 주면서 `12_exercise_loop.mp4`를 `{ loop: true }`로 **즉시** 반복 재생해 원래 운동 화면으로 돌아간다(`resumeExerciseLoop()`, 질문 클립 13을 거치지 않음). 처음 운동 탭에 들어올 때 / 리쿠 핫스팟을 누를 때는 기존처럼 `askExercise()`가 13 질문 클립 → 12 운동 루프를 재생한다.
+- **리쿠 말풍선 이름표 “リク”**: 말풍선 노란 알약 이름표(`#bubbleName`)에 들어가는 리쿠 이름을 `'리쿠'` → **`'リク'`** 로 모든 대사 정의(`getBroadcastLines`·`getRikuHomeLines`·`getInteriorLines`·`getWardrobeLines`·`getExerciseQuestionLines`·`getRikuStudyLines`·`playCelebrate`·옷 갈아입기 완료·운동 완료·공부 완료 등)에서 통일했다. 쿠리 이름표(`'쿠리'`)·브리핑 게시판 이름표(`#boardNametag`)·대사 속 “리쿠” 문구는 그대로.
+- 바뀐 파일: `app.js`, `index.html`(캐시 버스터 `fe23199e` — `styles.css`·`app.js`·`OPENING_SRC`·`OPENING_POSTER`, `#bubbleName` 초기 글자 `リク`), `README.md`.
+- 테스트: `work/riku-forest-web-shots3/test-runner-playwright.py` — 완료 중 박수 4초 넘게 반복 유지, 체크 해제 즉시 12 반복 복귀, 체크 상태 재진입 시 박수 반복, 말풍선 이름표 `リク` 검증으로 갱신·추가.
