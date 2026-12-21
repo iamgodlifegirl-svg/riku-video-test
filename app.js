@@ -115,12 +115,12 @@ function buildSeedState() {
       { id: uid(), title: '연말 휴가', date: wk(3), allDay: true, start: '', end: '', memo: '', done: false },
       { id: uid(), title: '가족 저녁 식사', date: wk(5), allDay: false, start: '19:00', end: '', memo: '레스토랑 예약 19시', done: false },
     ],
-    /* 오늘의 할 일 */
+    /* 오늘의 할 일 — date: 이 할 일이 속한 날짜(YYYY-MM-DD). 날짜가 지나면 못 끝낸 것만 오늘로 이월됨 */
     todos: [
-      { id: uid(), text: '보고서 초안 작성하기', done: false },
-      { id: uid(), text: '이메일 답장 정리', done: false },
-      { id: uid(), text: '저녁 장보기 (계란, 우유)', done: false },
-      { id: uid(), text: '스트레칭 10분', done: false },
+      { id: uid(), text: '보고서 초안 작성하기', done: false, date: todayKey() },
+      { id: uid(), text: '이메일 답장 정리', done: false, date: todayKey() },
+      { id: uid(), text: '저녁 장보기 (계란, 우유)', done: false, date: todayKey() },
+      { id: uid(), text: '스트레칭 10분', done: false, date: todayKey() },
     ],
     /* 공부 체크리스트 */
     study: [
@@ -150,6 +150,8 @@ function loadState() {
     if (!st.exercise || typeof st.exercise !== 'object') st.exercise = {};
     if (!OUTFIT_NAME[st.outfit]) st.outfit = 'default';
     st.settings.overlays = st.settings.overlays !== false;
+    // 이전 저장분 호환: 할 일에 날짜가 없으면 오늘로
+    st.todos.forEach((t) => { if (!t.date) t.date = todayKey(); });
     return st;
   } catch (err) {
     console.warn('[riku-forest] 저장된 상태를 읽지 못해 데모 상태로 시작합니다.', err);
@@ -158,6 +160,19 @@ function loadState() {
 }
 
 let state = loadState();
+
+/* 오늘 못 끝낸 할 일은 다음날로 이어짐: 날짜가 지난 미완료 할 일은 오늘 날짜로 이월 */
+function rollOverTodos() {
+  const t = todayKey();
+  let changed = false;
+  state.todos.forEach((x) => {
+    if (!x.date) { x.date = t; changed = true; }
+    else if (!x.done && x.date < t) { x.date = t; changed = true; }
+  });
+  if (changed) saveState();
+  return changed;
+}
+rollOverTodos();
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -186,7 +201,6 @@ const stage = $('#stage');
 const video = $('#bgVideo');
 const chrome = $('#chrome');
 const bubbleEl = $('#bubble');
-const bubbleName = $('#bubbleName');
 const bubbleText = $('#bubbleText');
 const bubbleInner = $('#bubbleInner');
 const ddayNum = $('#ddayNum');
@@ -195,7 +209,7 @@ const badgeCount = $('#badgeCount');
 const clockAm = $('#clockAm');
 const clockTime = $('#clockTime');
 const clockDate = $('#clockDate');
-const menuChip = $('#menuChip');
+const skipBtn = $('#skipBtn');
 const mainMenu = $('#mainMenu');
 const mmToday = $('#mmToday');
 const mmTodos = $('#mmTodos');
@@ -207,7 +221,14 @@ const boardTabs = $('#boardTabs');
 const boardList = $('#boardList');
 const boardAdd = $('#boardAdd');
 const boardClose = $('#boardClose');
-const exYesStage = $('#exYesStage');
+const boardAll = $('#boardAll');
+const boardAllBox = $('#boardAllBox');
+const boardAllLabel = $('#boardAllLabel');
+const boardFoot = $('#boardFoot');
+const boardBack = $('#boardBack');
+const exYesBtn = $('#exYesBtn');
+const mailBadge = $('#mailBadge');
+const mailCount = $('#mailCount');
 const burstLayer = $('#burstLayer');
 const tapPlay = $('#tapPlay');
 const overlayToggle = $('#overlayToggle');
@@ -256,6 +277,7 @@ $$('.hotspot').forEach((el) => { HOT_EL[el.dataset.hot] = el; });
 /* ─────────────────────────── 파생 값 ─────────────────────────── */
 
 function remainingTodos() { return state.todos.filter((t) => !t.done).length; }
+function todosOn(dateKey) { return state.todos.filter((t) => (t.date || dateKey) === dateKey); }
 function allStudyDone() { return state.study.length > 0 && state.study.every((s) => s.done); }
 function exerciseRecord(key = todayKey()) { return state.exercise[key] || null; }
 function inThisWeek(dateKey) {
@@ -316,7 +338,10 @@ function renderClock() {
 
 /* ─────────────────────────── 말풍선 (PNG 배경 + 타자기) ─────────────────────────── */
 
-const bub = { lines: [], idx: 0, typing: false, timer: null, autoTimer: null, full: '', loop: false, size: 'wide' };
+const bub = {
+  lines: [], idx: 0, typing: false, timer: null, autoTimer: null, full: '',
+  loop: false, sticky: false, noNext: false, inlineBtn: false, onEnd: null, onTap: null,
+};
 
 function bubbleSuppressed() {
   return !state.settings.overlays || board.open
@@ -332,15 +357,11 @@ function clearBubbleTimers() { clearTimeout(bub.timer); clearTimeout(bub.autoTim
 function hideBubble() {
   clearBubbleTimers();
   bub.lines = []; bub.typing = false; bub.full = '';
+  bub.loop = false; bub.sticky = false; bub.noNext = false; bub.inlineBtn = false; bub.onEnd = null; bub.onTap = null;
+  bubbleEl.classList.remove('has-next', 'has-inline-btn');
   bubbleInner.textContent = '';
-  bubbleEl.classList.remove('has-next');
   bubbleEl.hidden = true;
-}
-
-function setName(name) {
-  bubbleName.textContent = name || '';
-  bubbleEl.dataset.variant = name ? 'nametag' : 'plain';
-  bubbleEl.setAttribute('aria-label', name ? `말풍선(${name}) — 탭하면 다음 대사` : '말풍선 — 탭하면 다음 대사');
+  if (typeof renderMailBadge === 'function') renderMailBadge();
 }
 
 function baseBubbleFont() {
@@ -352,10 +373,10 @@ function baseBubbleFont() {
 function fitBubble() {
   const base = baseBubbleFont();
   let fs = base;
-  const min = Math.max(9, base * 0.62);
+  const min = Math.max(8, base * 0.55);
   bubbleText.style.fontSize = `${fs.toFixed(2)}px`;
   bubbleInner.textContent = bub.full;
-  let guard = 80;
+  let guard = 90;
   while (bubbleInner.scrollHeight > bubbleText.clientHeight + 0.5 && fs > min && guard-- > 0) {
     fs -= 0.5;
     bubbleText.style.fontSize = `${fs.toFixed(2)}px`;
@@ -364,14 +385,19 @@ function fitBubble() {
 }
 
 function showBubble(lines, opts = {}) {
-  const list = (lines || []).filter((l) => l && l.text);
+  const list = (lines || []).filter((l) => l && (typeof l.text === 'function' || l.text));
   clearBubbleTimers();
+  bub.onEnd = null; bub.onTap = null;
   if (!list.length) { hideBubble(); return; }
   bub.lines = list;
   bub.idx = 0;
   bub.loop = !!opts.loop;
-  bub.size = opts.size || 'wide';
-  bubbleEl.dataset.size = bub.size;
+  bub.sticky = !!opts.sticky;
+  bub.noNext = !!opts.noNext;
+  bub.inlineBtn = !!opts.inlineBtn;
+  bub.onEnd = opts.onEnd || null;
+  bub.onTap = opts.onTap || null;
+  bubbleEl.classList.toggle('has-inline-btn', bub.inlineBtn);
   refreshBubbleVisibility();
   if (opts.burstPop) {
     bubbleEl.classList.remove('is-burst');
@@ -379,12 +405,12 @@ function showBubble(lines, opts = {}) {
     bubbleEl.classList.add('is-burst');
   }
   typeLine(list[0]);
+  if (typeof renderMailBadge === 'function') renderMailBadge();
 }
 
 function typeLine(line) {
   clearBubbleTimers();
-  setName(line.name || '');
-  bub.full = line.text;
+  bub.full = typeof line.text === 'function' ? String(line.text()) : line.text;
   bub.typing = true;
   bubbleEl.classList.remove('has-next');
   fitBubble();
@@ -407,16 +433,17 @@ function finishTyping() {
   clearTimeout(bub.timer);
   bub.typing = false;
   bubbleInner.textContent = bub.full;
+  clearTimeout(bub.autoTimer);
+  if (bub.noNext) { bubbleEl.classList.remove('has-next'); return; }
+  bubbleEl.classList.add('has-next');
+  if (bub.sticky) return;               // 탭할 때까지 그대로 (자동 넘김/사라짐 없음)
   const multi = bub.lines.length > 1;
-  const last = bub.idx >= bub.lines.length - 1;
-  if (multi || !last || bub.loop) {
-    bubbleEl.classList.add('has-next');
-    clearTimeout(bub.autoTimer);
-    bub.autoTimer = setTimeout(nextLine, multi ? 5000 : 6500);
+  if (multi) {
+    bub.autoTimer = setTimeout(nextLine, 5000);
+  } else if (bub.loop) {
+    bub.autoTimer = setTimeout(nextLine, 6500);
   } else {
     // 한 번 읽고 넘기는 대사: 다 읽으면 잠시 뒤 말풍선을 치워 영상/핫스팟을 가리지 않게
-    bubbleEl.classList.add('has-next');
-    clearTimeout(bub.autoTimer);
     bub.autoTimer = setTimeout(() => { if (!bub.typing) hideBubble(); }, 7000);
   }
 }
@@ -426,71 +453,75 @@ function nextLine() {
   if (bub.typing) { finishTyping(); return; }
   clearTimeout(bub.autoTimer);
   const last = bub.idx >= bub.lines.length - 1;
-  if (last && !bub.loop) { hideBubble(); return; }
+  if (last) {
+    if (bub.onEnd) { const cb = bub.onEnd; bub.onEnd = null; hideBubble(); cb(); return; }
+    if (!bub.loop) { hideBubble(); return; }
+  }
   bub.idx = (bub.idx + 1) % bub.lines.length;
   typeLine(bub.lines[bub.idx]);
 }
 
-/* 대사 (데모 문구) */
-function getBroadcastLines() {
-  const remain = remainingTodos();
-  return [
-    { name: '리쿠', text: '여러분~! 좋은 아침이에요!' },
-    { name: '리쿠', text: '오늘의 일정을 알려드릴게요!' },
-    { name: '리쿠', text: remain > 0 ? `오늘 할 일은 ${remain}개 남았어요!` : '오늘 할 일을 모두 끝냈어요! 최고예요!' },
-    { name: '리쿠', text: '그럼 오늘도 좋은 하루 보내세요~!' },
-  ];
+/* 말풍선 탭: onTap 이 있으면 그 동작(공부 탭 → 리쿠 답변), 아니면 다음 대사 */
+function tapBubble() {
+  if (bub.inlineBtn) return;            // 운동 말풍선: 안쪽 "예!" 버튼만 동작
+  if (bub.onTap) {
+    if (bub.typing) { finishTyping(); return; }
+    const cb = bub.onTap; bub.onTap = null;
+    cb();
+    return;
+  }
+  nextLine();
 }
-function getHouseLines() {
-  const remain = remainingTodos();
+
+/* 대사 (데모 문구) — 말풍선 이름표는 표시하지 않음 */
+function getBroadcastLines() {
   return [
-    { name: '리쿠', text: remain > 0 ? `오늘의 할 일이 ${remain}개 남았어!` : '오늘의 할 일을 모두 끝냈어! 최고야!' },
-    { name: '리쿠', text: '우체통을 누르면 게시판이 열리고, 문을 누르면 집 안에 들어갈 수 있어!' },
+    { text: '여러분~! 좋은 아침이에요!' },
+    { text: '오늘의 일정을 알려드릴게요!' },
+    { text: () => { const remain = remainingTodos(); return remain > 0 ? `오늘의 할 일은 ${remain}개 남았어요!` : '오늘의 할 일은 모두 끝냈어요!'; } },
+    { text: '브리핑 메뉴를 열어볼게!' },
   ];
 }
 function getRikuHomeLines() {
+  const remain = remainingTodos();
   return [
-    { name: '리쿠', text: '안녕! 나는 리쿠야.' },
-    { name: '리쿠', text: '우체통을 누르면 오늘의 할 일 게시판이 열려!' },
-    { name: '리쿠', text: '집 문을 누르면 집 안으로 들어가~' },
+    { text: remain > 0 ? `오늘의 할 일이 ${remain}개 남았어!` : '오늘의 할 일을 모두 끝냈어! 최고야!' },
   ];
 }
 function getInteriorLines() {
   return [
-    { name: '리쿠', text: '이게 우리 집이야! 편하게 구경해~' },
-    { name: '리쿠', text: '옷장을 누르면 옷을 갈아입을 수 있어!' },
+    { text: '이게 우리 집이야! 편하게 구경해~' },
+    { text: '옷장을 누르면 옷을 갈아입을 수 있어!' },
   ];
 }
 function getWardrobeLines() {
   if (state.outfit === 'mint') {
     return [
-      { name: '리쿠', text: '지금은 민트 후드를 입고 있어!' },
-      { name: '리쿠', text: '아래 옷장 카드에서 옷을 고르고 갈아입기를 눌러 줘!' },
+      { text: '지금은 민트 후드를 입고 있어!' },
+      { text: '아래 옷장 카드에서 옷을 고르고 갈아입기를 눌러 줘!' },
     ];
   }
   return [
-    { name: '리쿠', text: '옷장이야! 어떤 옷으로 갈아입을까?' },
-    { name: '리쿠', text: '아래 옷장 카드에서 옷을 고르고 갈아입기를 눌러 줘!' },
+    { text: '옷장이야! 어떤 옷으로 갈아입을까?' },
+    { text: '아래 옷장 카드에서 옷을 고르고 갈아입기를 눌러 줘!' },
   ];
 }
 function getExerciseQuestionLines() {
   return [
-    { name: '리쿠', text: '오늘 운동 끝나셨나요?' },
-    { name: '리쿠', text: '끝났으면 예!를 눌러 줘!' },
+    { text: '오늘 운동 끝나셨나요?' },
   ];
 }
 function getKuriLines() {
   return [
-    { name: '쿠리', text: '얘들아 안녕! 나는 쿠리야.' },
-    { name: '쿠리', text: '오늘은 얼마나 똑똑해졌엉?' },
+    { text: '얼마나 똑똑해졌어?' },
   ];
 }
 function getRikuStudyLines() {
   const total = state.study.length;
   const done = state.study.filter((s) => s.done).length;
   return [
-    { name: '리쿠', text: total ? `오늘 공부 ${total}개 중 ${done}개 했어!` : '오늘 공부 항목이 아직 없어!' },
-    { name: '리쿠', text: (total && done === total) ? '전부 끝냈어! 정말 대단해! 🎉' : '아래 체크리스트에서 남은 걸 확인해 보자!' },
+    { text: total ? `오늘 공부 ${total}개 중 ${done}개 했어!` : '오늘 공부 항목이 아직 없어!' },
+    { text: (total && done === total) ? '전부 끝냈어! 정말 대단해! 🎉' : '아래 체크리스트에서 남은 걸 확인해 보자!' },
   ];
 }
 
@@ -655,10 +686,11 @@ function applyOverlays() {
   const hot = new Set(on && !board.open && !ui.celebrating ? (SCENE_HOTSPOTS[key] || []) : []);
   Object.keys(HOT_EL).forEach((k) => { HOT_EL[k].hidden = !hot.has(k); });
 
-  exYesStage.hidden = !(on && ui.tab === 'exercise' && !board.open && !ui.celebrating);
+  /* 운동 "예!" 버튼은 말풍선 질문이 떠 있을 때만(말풍선 안에) 보임 */
+  exYesBtn.hidden = !(on && ui.tab === 'exercise' && bub.inlineBtn && !board.open && !ui.celebrating);
 
-  menuChip.hidden = !(on && ui.tab === 'main' && (ui.mainPhase === 'broadcast' || ui.mainPhase === 'menu') && !board.open && !ui.celebrating);
-  menuChip.textContent = ui.mainPhase === 'menu' ? '← 방송으로' : '브리핑 메뉴 ▾';
+  /* 아침 방송 중에만 보이는 초록 건너뛰기 버튼 */
+  skipBtn.hidden = !(on && ui.tab === 'main' && ui.mainPhase === 'broadcast' && !board.open && !ui.celebrating);
 
   mainMenu.hidden = !(on && ui.tab === 'main' && ui.mainPhase === 'menu' && ui.menuVisible && !board.open && !ui.celebrating);
   mmToday.textContent = `${state.events.length}개`;
@@ -666,16 +698,19 @@ function applyOverlays() {
   mmWeek.textContent = `${state.weekEvents.filter((e) => inThisWeek(e.date)).length}개`;
 
   refreshBubbleVisibility();
+  renderMailBadge();
   renderWardrobe();
   renderSceneButtons();
   renderOverlayToggle();
 }
 
-let hintTimer = null;
-function pulseHotspots() {
-  Object.values(HOT_EL).forEach((el) => el.classList.add('hint'));
-  clearTimeout(hintTimer);
-  hintTimer = setTimeout(() => { Object.values(HOT_EL).forEach((el) => el.classList.remove('hint')); }, 4200);
+/* 우체통 위 파란 메일 아이콘 + 남은 할 일 개수 배지 (개수가 바꿜 때마다 즉시 반영) */
+function renderMailBadge() {
+  const on = !!state.settings.overlays;
+  const remain = remainingTodos();
+  mailCount.textContent = String(remain);
+  const show = on && ui.tab === 'home' && ui.homePhase === 'house' && !board.open && !ui.celebrating && remain > 0;
+  mailBadge.hidden = !show;
 }
 
 /* ─────────────────────────── 탭 전환 ─────────────────────────── */
@@ -700,6 +735,11 @@ function setTab(tab) {
 
 /* ───────── 메인 탭 ───────── */
 
+function startBroadcastChain() {
+  // ① 좋은 아침 → ② 일정 안내 → ③ 남은 할 일 N개 → ④ 브리핑 메뉴를 열어볼게! → 탭하면 바로 메뉴
+  showBubble(getBroadcastLines(), { sticky: true, onEnd: openBriefingMenu });
+}
+
 function enterMainTab() {
   if (!ui.mainStarted) {
     ui.mainStarted = true;
@@ -707,7 +747,7 @@ function enterMainTab() {
     ui.menuVisible = false;
     applyOverlays();
     player.play(['01', '02'], { loop: true });
-    showBubble(getBroadcastLines(), { loop: true });
+    startBroadcastChain();
     return;
   }
   goBroadcast();
@@ -718,29 +758,32 @@ function goBroadcast() {
   ui.menuVisible = false;
   applyOverlays();
   player.play(['02'], { loop: true });
-  showBubble(getBroadcastLines(), { loop: true });
+  startBroadcastChain();
 }
 
+/* 방송 말풍선 마지막 줄 또는 초록 건너뛰기 버튼 → 03 메뉴 등장 + 브리핑 메뉴 (별도 드롭다운 없음) */
 function openBriefingMenu() {
+  if (ui.tab !== 'main' || ui.mainPhase !== 'broadcast') return;
+  hideBubble();
   ui.mainPhase = 'menu';
   ui.menuVisible = false;
   applyOverlays();
-  showBubble([{ name: '리쿠', text: '브리핑 메뉴를 열어 볼게!' }]);
   player.play(['03'], {
-    loop: false,                        // 마지막 프레임에서 멈춰 메뉴를 보여줌
+    loop: false,                        // 마지막 프레임(메뉴를 가리키는 자세)에서 멈춰 메뉴를 보여줌
     onEnd: () => {
       if (ui.tab !== 'main' || ui.mainPhase !== 'menu') return;
       ui.menuVisible = true;
-      applyOverlays();   // 메뉴가 뜨는 동안에는 말풍선을 잠시 치워 메뉴를 가리지 않게
+      applyOverlays();
     },
   });
 }
 
+/* 메뉴 항목 탭 → 05 클립 직행 → 바로 브리핑 게시판 (”잠깐만~” 말풍선 없음) */
 function openBriefing(tabKey) {
   ui.mainPhase = 'panel';
   ui.menuVisible = false;
+  hideBubble();
   applyOverlays();
-  showBubble([{ name: '리쿠', text: '잠깐만~ 브리핑을 열어 줄게!' }]);
   player.play(['05'], {
     loop: false,
     onEnd: () => {
@@ -754,23 +797,23 @@ function openBriefing(tabKey) {
 
 function enterHomeTab() {
   ui.homePhase = 'house';
+  hideBubble();                      // 홈 첫 진입에는 말풍선 없음 — 핫스팟만
   applyOverlays();
   player.play(['r-wave', '06'], { loop: true });
-  showBubble(getHouseLines());
-  pulseHotspots();
 }
 
 function openMailboxBoard() {
   ui.homePhase = 'mailbox';
+  hideBubble();
   applyOverlays();
   player.play(['07'], { loop: true });
-  openBoard('mailbox', 'todos');
+  openBoard('mailbox', 'today');
 }
 
 function talkRikuHome() {
   const r = pick(['r-wave', 'r-flower']);
   player.play([r, '06'], { loop: true });
-  showBubble(getRikuHomeLines());
+  showBubble(getRikuHomeLines());    // 탭할 때마다 그 순간의 남은 할 일 개수로 말함
 }
 
 function enterHouse() {
@@ -784,7 +827,6 @@ function enterHouse() {
         ui.homePhase = 'interior';
         applyOverlays();
         showBubble(getInteriorLines());
-        pulseHotspots();
       }
     },
   });
@@ -795,7 +837,6 @@ function goInterior() {
   applyOverlays();
   player.play(['10'], { loop: true });
   showBubble(getInteriorLines());
-  pulseHotspots();
 }
 
 function previewClip() { return state.outfit === 'mint' ? '20' : '18'; }
@@ -806,7 +847,6 @@ function enterWardrobe() {
   applyOverlays();
   player.play([previewClip()], { loop: true });
   showBubble(getWardrobeLines());
-  pulseHotspots();
 }
 
 function exitHouse() {
@@ -819,8 +859,6 @@ function exitHouse() {
       if (id === '06') {
         ui.homePhase = 'house';
         applyOverlays();
-        showBubble(getHouseLines());
-        pulseHotspots();
       }
     },
   });
@@ -834,7 +872,7 @@ function changeOutfit() {
     ui.homePhase = 'wardrobe-preview';
     applyOverlays();
     player.play([previewClip()], { loop: true });
-    showBubble([{ name: '리쿠', text: target === 'mint' ? '지금 민트 후드를 입고 있어! 다른 옷을 골라 봐!' : '지금 기본 복을 입고 있어! 민트 후드로 갈아입어 볼까?' }]);
+    showBubble([{ text: target === 'mint' ? '지금 민트 후드를 입고 있어! 다른 옷을 골라 봐!' : '지금 기본 복을 입고 있어! 민트 후드로 갈아입어 볼까?' }]);
     return;
   }
   if (target === 'mint') {
@@ -848,14 +886,14 @@ function changeOutfit() {
         if (id === '19') {
           ui.homePhase = 'wardrobe-change';
           applyOverlays();
-          showBubble([{ name: '리쿠', text: '짜잔~ 민트 후드로 갈아입어 볼게!' }]);
+          showBubble([{ text: '짜잔~ 민트 후드로 갈아입어 볼게!' }]);
         } else if (id === '20') {
           state.outfit = 'mint';
           saveState();
           ui.homePhase = 'wardrobe-done';
           applyOverlays();
           burst('confetti');
-          showBubble([{ name: '리쿠', text: '완료! 민트 후드로 갈아입었어! 정말 잘 어울려~ 🎉' }], { burstPop: true });
+          showBubble([{ text: '완료! 민트 후드로 갈아입었어! 정말 잘 어울려~ 🎉' }], { burstPop: true });
           showToast('민트 후드로 갈아입었어요');
         }
       },
@@ -868,7 +906,7 @@ function changeOutfit() {
   ui.homePhase = 'wardrobe-preview';
   applyOverlays();
   player.play(['18'], { loop: true });
-  showBubble([{ name: '리쿠', text: '기본 복이야! 기본 복으로 돌아가는 전환 영상은 아직 없어서 미리보기로 바로 보여줄게.' }]);
+  showBubble([{ text: '기본 복이야! 기본 복으로 돌아가는 전환 영상은 아직 없어서 미리보기로 바로 보여줄게.' }]);
   showToast('기본 복으로 바꿨어요 (전환 클립은 아직 없어요)');
 }
 
@@ -880,16 +918,17 @@ function enterExerciseTab() {
     ui.exPhase = 'loop';
     applyOverlays();
     player.play(['12'], { loop: true });
-    showBubble([{ name: '리쿠', text: '오늘 운동 완료! 정말 멋져!' }], { size: 'narrow' });
+    showBubble([{ text: '오늘 운동 완료! 정말 멋져!' }]);
     return;
   }
   askExercise();
 }
 
+/* 질문 말풍선 “오늘 운동 끝나셨나요?” 안 오른쪽에 “예!” 버튼 */
 function askExercise() {
   ui.exPhase = 'ask';
+  showBubble(getExerciseQuestionLines(), { sticky: true, noNext: true, inlineBtn: true });
   applyOverlays();
-  showBubble(getExerciseQuestionLines(), { loop: true, size: 'narrow' });
   player.play(['13', '12'], {
     loop: true,
     onClip: (i, id) => {
@@ -910,10 +949,10 @@ function exerciseDone(minutes) {
   saveState();
   renderExercise();
   ui.exPhase = 'loop';
-  applyOverlays();
   player.play(['r-exercise', '12'], { loop: true });
   burst('flower');
-  showBubble([{ name: '리쿠', text: minutes ? `오늘 운동 ${minutes}분 완료! 정말 멋져요!` : '와! 오늘 운동 완료! 정말 멋져요!' }], { burstPop: true, size: 'narrow' });
+  showBubble([{ text: minutes ? `오늘 운동 ${minutes}분 완료! 정말 멋져요!` : '와! 오늘 운동 완료! 정말 멋져요!' }], { burstPop: true });
+  applyOverlays();   // 말풍선 속 “예!” 버튼 숨김
   showToast(minutes ? '오늘 운동 기록을 저장했어요' : '오늘 운동 완료로 기록했어요');
 }
 
@@ -939,14 +978,15 @@ function talkKuri() {
   ui.studyPhase = 'kuri';
   applyOverlays();
   player.play(['14'], { loop: true });
-  showBubble(getKuriLines(), { loop: true });
+  // 쿠리 질문 말풍선 → 탭하면 리쿠 핫스팟을 따로 누르지 않아도 바로 15(리쿠 답변)로
+  showBubble(getKuriLines(), { sticky: true, onTap: talkRiku });
 }
 
 function talkRiku() {
   ui.studyPhase = 'riku';
   applyOverlays();
   player.play(['15'], { loop: true });
-  showBubble(getRikuStudyLines(), { loop: true });
+  showBubble(getRikuStudyLines());
 }
 
 function renderStudy() {
@@ -977,10 +1017,13 @@ function toggleStudy(id) {
     player.play(['r-smile', base], { loop: true });
     if (allStudyDone()) {
       burst('applause');
-      showBubble([{ name: '리쿠', text: '오늘 공부 전부 끝냈어! 정말 대단해! 🎉' }], { burstPop: true, loop: true });
+      showBubble([{ text: '오늘 공부 전부 끝냈어! 정말 대단해! 🎉' }], { burstPop: true });
     }
   } else {
-    showBubble(getKuriLines(), { loop: true });
+    ui.studyPhase = 'kuri';
+    applyOverlays();
+    player.play(['14'], { loop: true });
+    showBubble(getKuriLines(), { sticky: true, onTap: talkRiku });
   }
 }
 
@@ -1016,46 +1059,204 @@ function briefingItems() {
     const items = sortEvents(state.weekEvents.filter((e) => inThisWeek(e.date)));
     return { list: items, html: eventNotesHTML(items, 'weekEvents') };
   }
-  return { list: state.todos, html: todoNotesHTML(state.todos) };
+  const items = todosOn(todayKey());
+  return { list: items, html: todoNotesHTML(items) };
+}
+
+/* ── 집 게시판 (우체통) : 오늘 / 주간(월~일) / 월간(1일~말일) 탭 ── */
+
+const MAIL_TABS = [
+  { key: 'today', icon: '🏠', label: '오늘', sub: '할일·일정' },
+  { key: 'weekly', icon: '🗓️', label: '주간', sub: '월~일' },
+  { key: 'monthly', icon: '📆', label: '월간', sub: '1일~말일' },
+];
+
+function mailTodoRow(t) {
+  return `
+  <li class="note b-note ${t.done ? 'done' : ''}">
+    <span class="note-dot" aria-hidden="true">●</span>
+    <span class="note-text">${esc(t.text)}</span>
+    <button type="button" class="chk ${t.done ? 'on' : ''}" role="checkbox" aria-checked="${t.done}" aria-label="${esc(t.text)} 완료" data-action="toggle-todo" data-id="${t.id}">${t.done ? '✓' : ''}</button>
+  </li>`;
+}
+
+function mailEventRow(ev, listName) {
+  const meta = [];
+  if (listName === 'weekEvents' && ev.date) meta.push(eventDateLabel(ev.date));
+  meta.push(eventTimeText(ev));
+  if (ev.memo) meta.push(ev.memo);
+  return `
+  <li class="note b-note ${ev.done ? 'done' : ''}">
+    <span class="note-dot" aria-hidden="true">●</span>
+    <span class="note-text">${esc(ev.title)}<small>${esc(meta.join(' · '))}</small></span>
+    <button type="button" class="chk ${ev.done ? 'on' : ''}" role="checkbox" aria-checked="${ev.done}" aria-label="${esc(ev.title)} 완료" data-action="toggle-event" data-list="${listName}" data-id="${ev.id}">${ev.done ? '✓' : ''}</button>
+  </li>`;
+}
+
+function mailRows(tabKey) {
+  const tKey = todayKey();
+  const now = new Date();
+  const ws = startOfWeek(now);
+  const we = addDays(ws, 7);
+  const y = now.getFullYear(); const m = now.getMonth();
+  const inRange = (k) => {
+    if (tabKey === 'today') return k === tKey;
+    const d = keyToDate(k);
+    if (tabKey === 'weekly') return d >= ws && d < we;
+    return d.getFullYear() === y && d.getMonth() === m;
+  };
+  const rows = [];
+  state.todos.forEach((t) => {
+    const k = t.date || tKey;
+    if (inRange(k)) rows.push({ date: k, kind: 'todo', item: t, html: mailTodoRow(t) });
+  });
+  sortEvents(state.events).forEach((ev) => {
+    if (inRange(tKey)) rows.push({ date: tKey, kind: 'event', list: 'events', item: ev, html: mailEventRow(ev, 'events') });
+  });
+  state.weekEvents.forEach((ev) => {
+    if (!ev.date) return;
+    if (inRange(ev.date)) rows.push({ date: ev.date, kind: 'event', list: 'weekEvents', item: ev, html: mailEventRow(ev, 'weekEvents') });
+  });
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  return rows;
+}
+
+function mailboxHTML() {
+  const tKey = todayKey();
+  if (board.tab === 'today') {
+    const todos = state.todos.filter((t) => (t.date || tKey) === tKey);
+    const remain = todos.reduce((n, t) => n + (t.done ? 0 : 1), 0);
+    let h = `<li class="board-sec"><span aria-hidden="true">📮</span><b>오늘의 할 일</b><small>${todos.length === 0 ? '0개' : (remain ? `${remain}개 남음` : '모두 완료!')}</small></li>`;
+    h += todos.length ? todos.map(mailTodoRow).join('') : '<li class="empty">오늘의 할 일이 없어요.</li>';
+    h += `<li class="board-sec"><span aria-hidden="true">📅</span><b>오늘의 일정</b><small>${state.events.length}개</small></li>`;
+    h += state.events.length ? sortEvents(state.events).map((ev) => mailEventRow(ev, 'events')).join('') : '<li class="empty">오늘의 일정이 없어요.</li>';
+    return h;
+  }
+  const rows = mailRows(board.tab);
+  if (!rows.length) return `<li class="empty">${board.tab === 'weekly' ? '이번 주' : '이번 달'}에 할 일이 없어요.</li>`;
+  let h = '';
+  let cur = '';
+  rows.forEach((r) => {
+    if (r.date !== cur) {
+      cur = r.date;
+      const d = keyToDate(r.date);
+      const label = board.tab === 'weekly'
+        ? `${d.getMonth() + 1}/${d.getDate()} (${WEEKDAYS[d.getDay()]})`
+        : `${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
+      h += `<li class="board-sec day ${r.date === tKey ? 'is-today' : ''}"><b>${label}</b>${r.date === tKey ? '<small>오늘</small>' : ''}</li>`;
+    }
+    h += r.html;
+  });
+  return h;
+}
+
+/* 지금 게시판 탭에 보이는 체크 항목들 (전체 선택·해제용) */
+function boardCheckRefs() {
+  if (board.type === 'mailbox') {
+    if (board.tab === 'today') {
+      const tKey = todayKey();
+      return [
+        ...state.todos.filter((t) => (t.date || tKey) === tKey).map((t) => ({ kind: 'todo', item: t })),
+        ...state.events.map((ev) => ({ kind: 'event', item: ev })),
+      ];
+    }
+    return mailRows(board.tab).map((r) => ({ kind: r.kind, item: r.item }));
+  }
+  const b = briefingItems();
+  if (board.tab === 'todos') return b.list.map((t) => ({ kind: 'todo', item: t }));
+  return b.list.map((ev) => ({ kind: 'event', item: ev }));
+}
+
+function renderBoardAll() {
+  if (board.type !== 'mailbox') return;
+  const refs = boardCheckRefs();
+  const allDone = refs.length > 0 && refs.every((r) => r.item.done);
+  boardAll.classList.toggle('is-on', allDone);
+  boardAll.setAttribute('aria-pressed', String(allDone));
+  boardAllBox.textContent = allDone ? '✓' : '';
+  boardAllLabel.textContent = allDone ? '전체 해제' : '전체 선택';
+  boardAll.disabled = refs.length === 0;
+}
+
+function toggleAllBoard() {
+  const refs = boardCheckRefs();
+  if (!refs.length) return;
+  const allDone = refs.every((r) => r.item.done);
+  const next = !allDone;
+  const before = remainingTodos();
+  refs.forEach((r) => { r.item.done = next; });
+  saveState();
+  renderAccordions();
+  renderBoard();
+  applyOverlays();
+  const after = remainingTodos();
+  if (next) {
+    if (before > 0 && after === 0) {
+      if (board.open) peekBoard(true);
+      player.play(['04'], { loop: false, onEnd: () => playCelebrate() });
+    } else {
+      playTodoClap();
+    }
+  } else if (ui.celebrating) {
+    ui.celebrating = false;
+    resumeBase();
+  }
+  showToast(next ? '전체 선택했어요' : '전체 해제했어요');
 }
 
 function renderBoard() {
   if (!board.open) return;
   const isMailbox = board.type === 'mailbox';
-  boardTitle.textContent = isMailbox ? '오늘의 할 일 게시판' : '오늘의 브리핑';
+  boardEl.classList.toggle('is-mail', isMailbox);
+  boardTitle.textContent = isMailbox ? '집 게시판' : '오늘의 브리핑';
 
-  boardTabs.hidden = isMailbox;
-  if (!isMailbox) {
+  boardTabs.hidden = false;
+  if (isMailbox) {
+    if (!MAIL_TABS.some((d) => d.key === board.tab)) board.tab = 'today';
+    boardTabs.className = 'board-tabs mail-tabs';
+    boardTabs.innerHTML = MAIL_TABS.map((d) => `<button type="button" class="${board.tab === d.key ? 'is-active' : ''}" data-board-tab="${d.key}" aria-pressed="${board.tab === d.key}"><span class="bt-ico" aria-hidden="true">${d.icon}</span>${d.label}<span class="bt-sub">${d.sub}</span></button>`).join('');
+    boardList.innerHTML = mailboxHTML();
+    boardCount.hidden = true;         // 오늘 남은 개수는 “오늘의 할 일” 머리줄에 표시
+    boardAdd.textContent = '＋ 추가';
+    boardAdd.hidden = board.tab !== 'today';
+  } else {
+    boardCount.hidden = false;
+    boardTabs.className = 'board-tabs';
+    if (board.tab === 'today') board.tab = 'todos';
     const defs = [
       { key: 'todayEvents', label: '오늘의 일정', n: state.events.length },
       { key: 'todos', label: '오늘의 할 일', n: remainingTodos() > 0 ? `${remainingTodos()} 남음` : '완료' },
       { key: 'weekEvents', label: '이번 주', n: state.weekEvents.filter((e) => inThisWeek(e.date)).length },
     ];
     boardTabs.innerHTML = defs.map((d) => `<button type="button" class="${board.tab === d.key ? 'is-active' : ''}" data-board-tab="${d.key}" aria-pressed="${board.tab === d.key}">${d.label} ${d.n}</button>`).join('');
-  }
 
-  const tabKey = isMailbox ? 'todos' : board.tab;
-  let html = '';
-  let countText = '';
-  if (tabKey === 'todos') {
-    html = todoNotesHTML(state.todos);
-    const r = remainingTodos();
-    countText = state.todos.length === 0 ? '0개' : (r ? `${r}개 남음` : '모두 완료!');
-  } else {
-    const b = briefingItems();
-    html = b.html;
-    countText = `${b.list.length}개`;
+    let html = '';
+    let countText = '';
+    if (board.tab === 'todos') {
+      const items = todosOn(todayKey());
+      html = todoNotesHTML(items);
+      const r = remainingTodos();
+      countText = items.length === 0 ? '0개' : (r ? `${r}개 남음` : '모두 완료!');
+    } else {
+      const b = briefingItems();
+      html = b.html;
+      countText = `${b.list.length}개`;
+    }
+    boardList.innerHTML = html;
+    boardCount.textContent = countText;
+    boardAdd.textContent = '＋ 할 일 추가';
+    boardAdd.hidden = board.tab !== 'todos';
   }
-  boardList.innerHTML = html;
-  boardCount.textContent = countText;
-  boardAdd.hidden = tabKey !== 'todos';
-  boardAdd.textContent = '＋ 할 일 추가';
+  boardClose.hidden = isMailbox;        // 집 게시판은 오른쪽 아래 “뒤로” 버튼으로 나감
+  boardAll.hidden = !isMailbox;
+  boardFoot.hidden = !isMailbox;
+  renderBoardAll();
 }
 
 function openBoard(type, tabKey) {
   board.open = true;
   board.type = type;
-  board.tab = tabKey || 'todos';
+  board.tab = tabKey || (type === 'mailbox' ? 'today' : 'todos');
   renderBoard();
   boardEl.hidden = false;
   boardEl.classList.remove('is-peek');
@@ -1076,14 +1277,12 @@ function closeBoard(opts = {}) {
       ui.homePhase = 'house';
       applyOverlays();
       player.play(['06'], { loop: true });
-      showBubble(getHouseLines());
-      pulseHotspots();
     } else if (wasType === 'briefing') {
       ui.mainPhase = 'broadcast';
       ui.menuVisible = false;
       applyOverlays();
       player.play(['02'], { loop: true });
-      showBubble(getBroadcastLines(), { loop: true });
+      startBroadcastChain();
     }
   }
   applyOverlays();
@@ -1115,11 +1314,29 @@ function playTodoClap() {
 }
 
 function playCelebrate() {
+  const line = [{ text: '오늘의 할 일을 모두 끝냈어! 정말 잘했어! 🎉' }];
+  // 축하 클립(08 집 앞 → 16 → 17 광장)은 홈(집 앞)에서만 재생한다.
+  // 주민센터(메인) 등 다른 탭에서는 축하 장면을 틀지 않고 말풍선·박수만 보여 준다.
+  if (ui.tab !== 'home') {
+    if (board.open) closeBoard({ silent: true });
+    ui.celebrating = false;
+    applyOverlays();
+    burst('confetti');
+    if (ui.tab === 'main') {
+      ui.mainPhase = 'broadcast';
+      ui.menuVisible = false;
+      applyOverlays();
+      player.play(['02'], { loop: true });
+    } else {
+      resumeBase();
+    }
+    showBubble(line, { burstPop: true });
+    return;
+  }
   ui.celebrating = true;
   if (board.open) closeBoard({ silent: true });
-  if (ui.tab === 'home') ui.homePhase = 'celebrate';
+  ui.homePhase = 'celebrate';
   applyOverlays();
-  const line = [{ name: '리쿠', text: '오늘의 할 일을 모두 끝냈어! 정말 잘했어! 🎉' }];
   player.play(['08', '16', '17'], {
     loop: false,
     onClip: (i, id) => {
@@ -1174,8 +1391,8 @@ function handleTodoChange(before, nowDone) {
   }
   if (nowDone) playTodoClap();
 
-  // 아래 아코디언/게시판 밖에서 체크한 경우(보드 닫힘 상태) 메인 탭이면 말풍선 갱신
-  if (!board.open && ui.tab === 'main' && ui.mainPhase === 'broadcast') showBubble(getBroadcastLines(), { loop: true });
+  // 아래 아코디언 등 보드 밖에서 체크한 경우: 메인 방송 중 말풍선이 없을 때만 방송 대사 시작
+  if (!board.open && ui.tab === 'main' && ui.mainPhase === 'broadcast' && bubbleEl.hidden) startBroadcastChain();
 }
 
 function toggleTodo(id) {
@@ -1412,7 +1629,7 @@ ddayForm.addEventListener('submit', (e) => {
   renderDday();
   closeDialog(ddayDialog);
   showToast('디데이를 저장했어요');
-  if (ui.tab === 'main' && ui.mainPhase === 'broadcast') showBubble(getBroadcastLines(), { loop: true });
+  if (ui.tab === 'main' && ui.mainPhase === 'broadcast' && bubbleEl.hidden) startBroadcastChain();
 });
 
 /* ─────────────────────────── 일정/할 일 추가·수정 다이얼로그 ─────────────────────────── */
@@ -1490,7 +1707,7 @@ itemForm.addEventListener('submit', (e) => {
       if (!t) return;
       t.text = title.slice(0, 60);
     } else {
-      state.todos.push({ id: uid(), text: title.slice(0, 60), done: false });
+      state.todos.push({ id: uid(), text: title.slice(0, 60), done: false, date: todayKey() });
     }
   } else {
     const allDay = fAllDay.checked;
@@ -1536,7 +1753,7 @@ itemForm.addEventListener('submit', (e) => {
   applyOverlays();
   closeDialog(itemDialog);
   showToast(wasAdd ? '추가했어요' : '수정했어요');
-  if (ui.tab === 'main' && ui.mainPhase === 'broadcast') showBubble(getBroadcastLines(), { loop: true });
+  if (ui.tab === 'main' && ui.mainPhase === 'broadcast' && bubbleEl.hidden) startBroadcastChain();
 });
 
 /* ─────────────────────────── 클릭 위임 ─────────────────────────── */
@@ -1549,7 +1766,7 @@ document.addEventListener('click', (e) => {
     const go = t.dataset.homeGo;
     if (ui.tab !== 'home') return;
     if (board.open) closeBoard({ silent: true });
-    if (go === 'house') { ui.homePhase = 'house'; applyOverlays(); player.play(['06'], { loop: true }); showBubble(getHouseLines()); pulseHotspots(); }
+    if (go === 'house') { ui.homePhase = 'house'; hideBubble(); applyOverlays(); player.play(['06'], { loop: true }); }
     else if (go === 'interior') goInterior();
     else if (go === 'wardrobe') enterWardrobe();
     return;
@@ -1617,22 +1834,23 @@ function onHotspot(name) {
   }
 }
 
-/* 말풍선 탭 → 다음 대사 (화살표도 말풍선 안에 있어 같은 동작) */
-bubbleEl.addEventListener('click', nextLine);
+/* 말풍선 탭 → 다음 대사 / 공부 탭에서는 리쿠 답변으로 이어짐 (화살표도 말풍선 안에 있어 같은 동작) */
+bubbleEl.addEventListener('click', tapBubble);
 
-/* 메인: 브리핑 메뉴 버튼 */
-menuChip.addEventListener('click', () => {
-  if (ui.tab !== 'main') return;
-  if (ui.mainPhase === 'menu') goBroadcast();
-  else if (ui.mainPhase === 'broadcast') openBriefingMenu();
+/* 메인: 초록 둥근 건너뛰기 버튼 → 바로 03 + 브리핑 메뉴 */
+skipBtn.addEventListener('click', () => {
+  if (ui.tab !== 'main' || ui.mainPhase !== 'broadcast') return;
+  openBriefingMenu();
 });
 
-/* 게시판 닫기 / 추가 */
+/* 게시판 닫기 / 뛰로 / 전체 선택·해제 / 추가 */
 boardClose.addEventListener('click', () => closeBoard());
+boardBack.addEventListener('click', () => closeBoard());
+boardAll.addEventListener('click', toggleAllBoard);
 boardAdd.addEventListener('click', () => openItemDialog({ mode: 'add', kind: 'todo' }));
 
-/* 운동: 영상 속 "예!" 버튼 + 시간 폼 */
-exYesStage.addEventListener('click', () => exerciseDone(null));
+/* 운동: 말풍선 안 "예!" 버튼 + 시간 폼 */
+exYesBtn.addEventListener('click', () => exerciseDone(null));
 exForm.addEventListener('submit', (e) => {
   e.preventDefault();
   exErr.hidden = true;
@@ -1653,7 +1871,7 @@ studyResetBtn.addEventListener('click', () => {
   state.study.forEach((s) => { s.done = false; });
   saveState();
   renderStudy();
-  if (ui.tab === 'study') showBubble(getKuriLines(), { loop: true });
+  if (ui.tab === 'study') talkKuri();
   showToast('오늘 공부 체크를 초기화했어요');
 });
 
@@ -1683,7 +1901,6 @@ overlayToggle.addEventListener('click', () => {
   state.settings.overlays = !state.settings.overlays;
   saveState();
   applyOverlays();
-  if (state.settings.overlays && ui.tab === 'home' && ui.homePhase === 'house') pulseHotspots();
   showToast(state.settings.overlays ? '오버레이를 표시해요' : '영상만 보기 (오버레이 숨김)');
 });
 
@@ -1704,6 +1921,7 @@ $('#resetDemo').addEventListener('click', () => {
   ui.open = { todayEvents: true, todos: false, weekEvents: false };
   if (board.open) closeBoard({ silent: true });
   exMinutes.value = '';
+  lastDayKey = todayKey();
   renderDday();
   renderClock();
   renderAccordions();
@@ -1757,6 +1975,8 @@ function maybeIdleReaction() {
 
 /* ─────────────────────────── 시작 ─────────────────────────── */
 
+let lastDayKey = todayKey();
+
 function init() {
   updateStageScale();
   renderDday();
@@ -1777,8 +1997,19 @@ function init() {
   /* 첫 진입: 메인 탭 아침 방송 01 → 02 루프 */
   enterMainTab();
 
-  /* 시계·디데이 1초마다 갱신 (자정이 지나면 날짜·D-day도 자동 갱신) */
-  setInterval(() => { renderClock(); renderDday(); }, 1000);
+  /* 시계·디데이 1초마다 갱신 (자정이 지나면 날짜·D-day 갱신 + 못 끝낸 할 일 다음날로 이월) */
+  setInterval(() => {
+    renderClock();
+    renderDday();
+    const k = todayKey();
+    if (k !== lastDayKey) {
+      lastDayKey = k;
+      rollOverTodos();
+      renderAccordions();
+      renderBoard();
+      applyOverlays();
+    }
+  }, 1000);
 
   /* 자동 재생이 막혔을 때(iOS 저전력 모드 등) 화면을 한 번 터치하면 다시 재생 시도 */
   stage.addEventListener('pointerdown', () => { if (video.paused) ensurePlaying(); }, { passive: true });

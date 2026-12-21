@@ -43,26 +43,33 @@
         </div>
       </div>
 
-      <!-- 말풍선: 뮤즈 디자인 PNG(speech-bubble-nametag.png / speech-bubble.png)를 배경으로 그 안에 글자 -->
-      <button class="bubble" id="bubble" type="button" data-variant="nametag" hidden aria-label="말풍선 — 탭하면 다음 대사">
-        <span class="bubble-name" id="bubbleName">리쿠</span>
+      <!-- 말풍선: 이름표 없는 speech-bubble.png를 박스에 맞춰 늘려 배경으로 쓰고 그 안에 글자 -->
+      <button class="bubble" id="bubble" type="button" hidden aria-label="말풍선 — 탭하면 다음 대사">
         <span class="bubble-text" id="bubbleText"><span class="bubble-inner" id="bubbleInner"></span></span>
         <span class="bubble-next" id="bubbleNext" aria-hidden="true">▾</span>
       </button>
 
-      <!-- 탭 영역(투명 핫스팟) -->
-      <button class="hotspot hs-mailbox" data-hot="mailbox" type="button" hidden aria-label="우체통 — 오늘의 할 일 게시판 열기"><span class="hs-tag">우체통</span></button>
-      <button class="hotspot hs-door" data-hot="door" type="button" hidden aria-label="집 문 — 집 안으로 들어가기"><span class="hs-tag">집 문</span></button>
-      <button class="hotspot hs-riku-home" data-hot="riku-home" type="button" hidden aria-label="리쿠 — 말 걸기"><span class="hs-tag">리쿠</span></button>
-      <button class="hotspot hs-wardrobe" data-hot="wardrobe" type="button" hidden aria-label="옷장 — 옷 갈아입기"><span class="hs-tag">옷장</span></button>
-      <button class="hotspot hs-exit" data-hot="exit" type="button" hidden aria-label="나가기 — 집 앞으로">← 나가기</button>
-      <button class="hotspot hs-kuri" data-hot="kuri" type="button" hidden aria-label="쿠리 — 말 걸기"><span class="hs-tag">쿠리</span></button>
-      <button class="hotspot hs-riku-study" data-hot="riku-study" type="button" hidden aria-label="리쿠 — 답하기"><span class="hs-tag">리쿠</span></button>
-      <button class="hotspot hs-riku-ex" data-hot="riku-ex" type="button" hidden aria-label="리쿠 — 운동 질문"><span class="hs-tag">리쿠</span></button>
-      <button class="ex-yes" id="exYesStage" type="button" hidden>예!</button>
+      <!-- 운동 말풍선 안에 들어가는 "예!" 버튼 (말풍선 박스 위 오른쪽에 겹쳐 놓음) -->
+      <button class="ex-yes" id="exYesBtn" type="button" hidden>예!</button>
 
-      <!-- 메인 탭: 브리핑 메뉴 -->
-      <button class="menu-chip" id="menuChip" type="button" hidden>브리핑 메뉴 ▾</button>
+      <!-- 탭 영역(투명 핫스팟) — 글자 라벨 없이 누를 수만 있음 -->
+      <button class="hotspot hs-mailbox" data-hot="mailbox" type="button" hidden aria-label="우체통 — 집 게시판 열기"></button>
+      <button class="hotspot hs-door" data-hot="door" type="button" hidden aria-label="집 문 — 집 안으로 들어가기"></button>
+      <button class="hotspot hs-riku-home" data-hot="riku-home" type="button" hidden aria-label="리쿠 — 말 걸기"></button>
+      <button class="hotspot hs-wardrobe" data-hot="wardrobe" type="button" hidden aria-label="옷장 — 옷 갈아입기"></button>
+      <button class="hotspot hs-exit" data-hot="exit" type="button" hidden aria-label="나가기 — 집 앞으로"></button>
+      <button class="hotspot hs-kuri" data-hot="kuri" type="button" hidden aria-label="쿠리 — 말 걸기"></button>
+      <button class="hotspot hs-riku-study" data-hot="riku-study" type="button" hidden aria-label="리쿠 — 답하기"></button>
+      <button class="hotspot hs-riku-ex" data-hot="riku-ex" type="button" hidden aria-label="리쿠 — 운동 질문"></button>
+
+      <!-- 우체통 위: 파란 메일 아이콘 + 남은 할 일 개수 배지 -->
+      <div class="mail-badge" id="mailBadge" hidden aria-hidden="true">
+        <span class="mail-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11Zm2.1.1L12 11.9l6.9-5.3H5.1ZM5 8.5v9c0 .3.2.5.5.5h13c.3 0 .5-.2.5-.5v-9l-6.5 5a1 1 0 0 1-1.2 0L5 8.5Z"/></svg></span>
+        <span class="mail-count" id="mailCount">4</span>
+      </div>
+
+      <!-- 메인 탭: 아침 방송 건너뛰기(초록 둥근 버튼) + 브리핑 메뉴 -->
+      <button class="skip-btn" id="skipBtn" type="button" hidden aria-label="아침 인사 건너뛰고 브리핑 메뉴 열기" title="건너뛰고 브리핑 메뉴"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.5 5.2v13.6L13 12 4.5 5.2Zm8.5 0v13.6L21.5 12 13 5.2Z"/></svg></button>
       <div class="main-menu" id="mainMenu" hidden>
         <button type="button" data-menu-tab="todayEvents"><b>오늘의 일정</b><small id="mmToday">0개</small></button>
         <button type="button" data-menu-tab="todos"><b>오늘의 할 일</b><small id="mmTodos">0개</small></button>
@@ -77,10 +84,12 @@
             <h3 class="board-title" id="boardTitle">오늘의 할 일 게시판</h3>
             <span class="board-count" id="boardCount"></span>
             <button class="board-add" id="boardAdd" type="button">＋ 할 일 추가</button>
+            <button class="board-all" id="boardAll" type="button" aria-pressed="false" hidden><span class="all-box" id="boardAllBox" aria-hidden="true"></span><span id="boardAllLabel">전체 선택</span></button>
             <button class="board-close" id="boardClose" type="button" aria-label="게시판 닫기">✕</button>
           </div>
           <div class="board-tabs" id="boardTabs" hidden></div>
           <ul class="board-list" id="boardList"></ul>
+          <div class="board-foot" id="boardFoot" hidden><button class="board-back" id="boardBack" type="button">뒤로</button></div>
         </div>
       </div>
 
@@ -106,7 +115,7 @@
         <button id="ddayManageBtn" class="btn btn-soft" type="button">디데이 · 카운트다운 관리</button>
         <button id="mainAddBtn" class="btn btn-primary" type="button">＋ 일정 / 할 일 추가</button>
       </div>
-      <p class="hint">영상 속 <b>브리핑 메뉴</b>를 누르면 리쿠가 메뉴를 보여줘요. 메뉴를 고르면 브리핑 게시판이 열리고, 항목을 체크하면 리쿠가 <b>박수(04)</b>를 쳐요.</p>
+      <p class="hint">아침 방송 말풍선을 넘기거나 오른쪽 위 초록 <b>건너뛰기</b> 버튼을 누르면 브리핑 메뉴가 열려요. 메뉴를 고르면 브리핑 게시판이 열리고, 항목을 체크하면 리쿠가 <b>박수(04)</b>를 쳐요.</p>
       <div class="acc-host" data-acc-host="main"></div>
     </section>
 
@@ -145,7 +154,7 @@
           <p class="ex-q">오늘 운동 끝나셨나요?</p>
           <span class="ex-status" id="exStatus">아직 오늘 운동 기록이 없어요.</span>
         </div>
-        <p class="hint">영상 속 <b>예!</b> 버튼을 누르면 오늘 운동 완료로 기록돼요. <b>리쿠</b>를 누르면 다시 물어봐요.</p>
+        <p class="hint">말풍선 안 <b>예!</b> 버튼을 누르면 오늘 운동 완료로 기록돼요. <b>리쿠</b>를 누르면 다시 물어봐요.</p>
       </div>
       <form class="card ex-form" id="exForm" novalidate>
         <label class="ex-form-label" for="exMinutes">오늘 운동한 시간 기록하기</label>
@@ -170,7 +179,7 @@
           <span class="study-progress" id="studyProgress">0 / 4 완료</span>
           <button type="button" class="link-btn" id="studyResetBtn">오늘 공부 체크 초기화</button>
         </div>
-        <p class="hint">영상 속 <b>쿠리</b>를 탭하면 질문하고, <b>리쿠</b>를 탭하면 답해요. 항목을 체크하면 리쿠가 웃어 줘요.</p>
+        <p class="hint">쿠리 말풍선을 탭하면 리쿠가 바로 오늘 공부를 몇 개 했는지 알려줘요. 항목을 체크하면 리쿠가 웃어 줘요.</p>
       </div>
     </section>
   </main>
