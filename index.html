@@ -30,11 +30,6 @@
       <video id="bgVideo" class="bg-video" muted playsinline autoplay preload="auto"
              disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback"
              aria-label="배경 모션 영상"></video>
-      <!-- v3 레이어 합성: 빈 배경(bgVideo) + 마젠타 크로마키 캐릭터를 WebGL 캔버스에 합성 -->
-      <canvas class="chroma-canvas" id="chromaCanvas" width="960" height="540" aria-hidden="true"></canvas>
-      <video id="charRiku" class="char-layer" muted playsinline loop preload="auto" aria-hidden="true"></video>
-      <video id="charKuri" class="char-layer" muted playsinline loop preload="auto" aria-hidden="true"></video>
-      <video id="charHamtaro" class="char-layer" muted playsinline loop preload="auto" aria-hidden="true"></video>
       <!-- 홈 집 안: 바닥 빈 곳을 터치하면 리쿠가 그리로 걸어감 (소품 핫스팟보다 아래 z-index) -->
       <div class="interior-tap" id="interiorTap" hidden aria-hidden="true"></div>
 

@@ -369,7 +369,7 @@ const bub = {
 };
 
 function bubbleSuppressed() {
-  return !state.settings.overlays || board.open
+  return !state.settings.overlays || board.open || ui.dressroom
     || (ui.tab === 'main' && ui.mainPhase === 'menu' && ui.menuVisible);
 }
 
@@ -778,12 +778,35 @@ function rikuVerts() {
   const now = performance.now() / 1000;
   // 드레스룸(18·19·20): 사진처럼 미리보기 틀 안에 전신이 들어오게 조금 위·작게 그린다
   if (ui.dressroom && (currentClipKey === '18_wardrobe_preview' || currentClipKey === '19_wardrobe_change' || currentClipKey === '20_wardrobe_done')) {
-    const k = 0.54 / 0.56;
+    let k = 0.54 / 0.56;
+    let flip = false;
+    let anim = 'idle';
+    if (currentClipKey === '19_wardrobe_change') {
+      // 갈아입기: 19 클립 길이 동안 한 바퀴(360도) 빙글 — cos로 가로 폭을 접었다 펴고 뒤집힘은 텍스처 좌우 반전
+      const dur = (video.duration && Number.isFinite(video.duration)) ? video.duration : 3;
+      const p = Math.max(0, Math.min(1, video.currentTime / dur));
+      const c = Math.cos(p * Math.PI * 2);
+      flip = c < 0;
+      k *= Math.max(0.06, Math.abs(c));
+      anim = 'spin';
+    } else if (currentClipKey === '20_wardrobe_done') {
+      const ended = video.ended || (video.duration && video.currentTime >= video.duration - 0.08);
+      if (ended) {
+        // 포즈가 끝난 뒤 가만히 서 있을 때도 미세한 아이돌 바운스(1.0 → 1.02 → 1.0, 발밑 고정)
+        const b = 0.5 - 0.5 * Math.cos(now * (Math.PI * 2) / 1.5);
+        k *= 1 + 0.02 * b;
+        anim = 'bounce';
+      } else {
+        anim = 'pose';
+      }
+    }
+    stage.dataset.rikuAnim = anim;
     const left = 0.50 - 0.50 * k;
     const top = 0.825 - 0.92 * k;
     const x0 = left * 2 - 1, x1 = (left + k) * 2 - 1;
     const y0 = 1 - top * 2, y1 = 1 - (top + k) * 2;
-    return [x0, y0, 0, 0, x0, y1, 0, 1, x1, y0, 1, 0, x1, y1, 1, 1];
+    const uL = flip ? 1 : 0, uR = flip ? 0 : 1;
+    return [x0, y0, uL, 0, x0, y1, uL, 1, x1, y0, uR, 0, x1, y1, uR, 1];
   }
   if (currentClipKey !== '10_house-interior_idle') return FULL_VERTS;
   const k = w.h / 0.50;
@@ -805,6 +828,7 @@ function chromaLoop(ts) {
     stepRikuWalk(dt);
     stage.dataset.rikuX = rikuWalk.x.toFixed(3);    // 테스트·검증용 현재 위치
     stage.dataset.rikuFace = rikuWalk.face < 0 ? 'left' : 'right';
+    stage.dataset.rikuAnim = rikuWalk.walking ? 'walk' : 'idle';
   }
   const g = chromaGL;
   g.viewport(0, 0, chromaCanvas.width, chromaCanvas.height);
@@ -818,10 +842,9 @@ function chromaLoop(ts) {
 }
 
 function setVideo(clip, nativeLoop) {
-  const key = clipKeyOf(clip);
-  const src = bgSrcOf(key);
-  currentClipKey = key;
-  syncCharVideos(true, nativeLoop);
+  // 영상은 원래 클린 클립(media/*.mp4) 그대로 — v3로 새로 그린 장면은 쓰지 않는다
+  const src = `media/${clip.file}`;
+  try { video.classList.remove('is-idol-bounce'); } catch (err) { /* noop */ }
   if (currentSrc === src) {
     video.loop = !!nativeLoop;
     try { video.currentTime = clip.startAt || 0; } catch (err) { /* noop */ }
@@ -901,7 +924,7 @@ function applyOverlays() {
   skipBtn.hidden = !(on && ui.tab === 'main' && ui.mainPhase === 'broadcast' && !board.open && !ui.celebrating);
 
   /* 홈 집 안: 바닥 빈 곳 터치 이동용 투명 레이어 (소품 핫스팟보다 아래) */
-  if (interiorTap) interiorTap.hidden = !(on && key === 'home-interior' && !ui.celebrating);
+  if (interiorTap) interiorTap.hidden = true;   // 원본 클립 우선: v3 배경이 원본과 달라 집 안 터치 이동은 쓰지 않음
 
   mainMenu.hidden = !(on && ui.tab === 'main' && ui.mainPhase === 'menu' && ui.menuVisible && !board.open && !ui.celebrating);
   mmToday.textContent = `${state.events.length}개`;
@@ -927,6 +950,25 @@ function renderMailBadge() {
 
 /* ─────────────────────────── 탭 전환 (동물의 숲풍 아이리스 원 전환) ─────────────────────────── */
 
+/* 검은 원(아이리스) 닫힘(0.22s) → 가운데 동작(fn) → 열림(0.26s). 탭 전환·집 입장/퇴장 공통 */
+function runWithIris(fn) {
+  if (ui.irisBusy) return;
+  if (!irisEl || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { fn(); return; }
+  ui.irisBusy = true;
+  irisEl.hidden = false;
+  irisEl.style.transition = 'none';
+  irisEl.style.transform = 'translate(-50%, -50%) scale(1.6)';
+  void irisEl.offsetWidth;
+  irisEl.style.transition = 'transform 0.22s ease-in';
+  irisEl.style.transform = 'translate(-50%, -50%) scale(0)';
+  setTimeout(() => {
+    fn();
+    irisEl.style.transition = 'transform 0.26s ease-out';
+    irisEl.style.transform = 'translate(-50%, -50%) scale(1.6)';
+    setTimeout(() => { irisEl.hidden = true; ui.irisBusy = false; }, 280);
+  }, 230);
+}
+
 function setTab(tab) {
   if (!TABS.includes(tab)) return;
   if (ui.irisBusy) return;
@@ -948,21 +990,8 @@ function setTab(tab) {
     else if (tab === 'exercise') enterExerciseTab();
     else enterStudyTab();
   };
-  if (!irisEl || tab === ui.tab) { applyTab(); return; }
-  // 검은 원(아이리스)이 화면 가운데로 오므라들었다가(0.22s) 탭 전환 후 다시 열림(0.26s)
-  ui.irisBusy = true;
-  irisEl.hidden = false;
-  irisEl.style.transition = 'none';
-  irisEl.style.transform = 'translate(-50%, -50%) scale(1.6)';
-  void irisEl.offsetWidth;
-  irisEl.style.transition = 'transform 0.22s ease-in';
-  irisEl.style.transform = 'translate(-50%, -50%) scale(0)';
-  setTimeout(() => {
-    applyTab();
-    irisEl.style.transition = 'transform 0.26s ease-out';
-    irisEl.style.transform = 'translate(-50%, -50%) scale(1.6)';
-    setTimeout(() => { irisEl.hidden = true; ui.irisBusy = false; }, 280);
-  }, 230);
+  if (tab === ui.tab) { applyTab(); return; }
+  runWithIris(applyTab);
 }
 
 /* ───────── 메인 탭 ───────── */
@@ -972,13 +1001,22 @@ function startBroadcastChain() {
   showBubble(getBroadcastLines(), { sticky: true, onEnd: openBriefingMenu });
 }
 
+/* 메인 주민센터 방송: 01을 처음부터 끝까지 1회 재생 → 끝나면 자동으로 브리핑 메뉴(openBriefingMenu). 반복 없음.
+   초록 건너뛰기 버튼은 그대로 바로 openBriefingMenu() */
+function playMainBroadcastOnce() {
+  player.play(['01'], {
+    loop: false,
+    onEnd: () => { if (ui.tab === 'main' && ui.mainPhase === 'broadcast') openBriefingMenu(); },
+  });
+}
+
 function enterMainTab() {
   if (!ui.mainStarted) {
     ui.mainStarted = true;
     ui.mainPhase = 'broadcast';
     ui.menuVisible = false;
     applyOverlays();
-    player.play(['01', '02'], { loop: true });
+    playMainBroadcastOnce();
     startBroadcastChain();
     return;
   }
@@ -989,7 +1027,7 @@ function goBroadcast() {
   ui.mainPhase = 'broadcast';
   ui.menuVisible = false;
   applyOverlays();
-  player.play(['02'], { loop: true });
+  playMainBroadcastOnce();
   startBroadcastChain();
 }
 
@@ -1049,19 +1087,22 @@ function talkRikuHome() {
 }
 
 function enterHouse() {
-  ui.homePhase = 'enter';
-  applyOverlays();
-  hideBubble();
-  player.play(['09', '10'], {
-    loop: true,
-    onClip: (i, id) => {
-      if (id === '10') {
-        ui.homePhase = 'interior';
-        resetRikuHome();
-        applyOverlays();
-        showBubble(getInteriorLines());
-      }
-    },
+  // 문 열고 들어가기(09→10): 탭 전환과 같은 검은 원 아이리스 닫힘 → 입장 → 열림
+  runWithIris(() => {
+    ui.homePhase = 'enter';
+    applyOverlays();
+    hideBubble();
+    player.play(['09', '10'], {
+      loop: true,
+      onClip: (i, id) => {
+        if (id === '10') {
+          ui.homePhase = 'interior';
+          resetRikuHome();
+          applyOverlays();
+          showBubble(getInteriorLines());
+        }
+      },
+    });
   });
 }
 
@@ -1087,17 +1128,20 @@ function enterWardrobe() {
 }
 
 function exitHouse() {
-  ui.homePhase = 'exit';
-  applyOverlays();
-  hideBubble();
-  player.play(['11', '06'], {
-    loop: true,
-    onClip: (i, id) => {
-      if (id === '06') {
-        ui.homePhase = 'house';
-        applyOverlays();
-      }
-    },
+  // 집에서 나오기(11→06): 탭 전환과 같은 검은 원 아이리스 닫힘 → 퇴장 → 열림
+  runWithIris(() => {
+    ui.homePhase = 'exit';
+    applyOverlays();
+    hideBubble();
+    player.play(['11', '06'], {
+      loop: true,
+      onClip: (i, id) => {
+        if (id === '06') {
+          ui.homePhase = 'house';
+          applyOverlays();
+        }
+      },
+    });
   });
 }
 
@@ -1112,8 +1156,9 @@ function changeOutfit() {
     // 기본 복 → 민트 후드: 19(갈아입기) → 20(완료) 실제 동작
     ui.homePhase = 'wardrobe-change';
     applyOverlays();
+    // 갈아입기: 19(한 바퀴 빙글 도는 전환, 3초) → 20(완료 포즈 한 번) → 그 자세로 정지(미세 바운스)
     player.play(['19', '20'], {
-      loop: true,
+      loop: false,
       onClip: (i, id) => {
         if (ui.tab !== 'home') return;
         if (id === '19') {
@@ -1122,7 +1167,6 @@ function changeOutfit() {
         } else if (id === '20') {
           state.outfit = 'mint';
           saveState();
-          syncCharVideos(false, video.loop);
           ui.homePhase = 'wardrobe-done';
           applyOverlays();
           burst('confetti');
@@ -1130,13 +1174,17 @@ function changeOutfit() {
           showToast('민트 후드로 갈아입었어요');
         }
       },
+      onEnd: () => {
+        // 20 포즈가 끝나면 반복하지 않고 마지막 정면 자세로 멈춘다 + 미세 아이돌 바운스(영상 CSS, 발밑 고정)
+        if (ui.tab === 'home') { applyOverlays(); renderWardrobe(); }
+        if (!video.loop) video.classList.add('is-idol-bounce');
+      },
     });
     return;
   }
   // 민트 후드 → 기본 복: 돌아가는 전환 클립은 아직 없음 → 미리보기(18)로 바로 전환
   state.outfit = 'default';
   saveState();
-  syncCharVideos(false, video.loop);
   ui.homePhase = 'wardrobe-preview';
   applyOverlays();
   player.play(['18'], { loop: true });
@@ -1572,7 +1620,7 @@ function closeBoard(opts = {}) {
       ui.mainPhase = 'broadcast';
       ui.menuVisible = false;
       applyOverlays();
-      player.play(['02'], { loop: true });
+      playMainBroadcastOnce();
       startBroadcastChain();
     }
   }
@@ -1591,14 +1639,14 @@ function playTodoClap() {
       onEnd: () => {
         peekBoard(false);
         if (ui.tab === 'home') player.play(['07'], { loop: true });
-        else player.play(['02'], { loop: true });
+        else playMainBroadcastOnce();
       },
     });
     return;
   }
   if (ui.tab === 'main') {
     if (ui.mainPhase === 'menu') player.play(['04', '03'], { loop: false });
-    else player.play(['04', '02'], { loop: true });
+    else player.play(['04', '01'], { loop: false, onEnd: () => { if (ui.tab === 'main' && ui.mainPhase === 'broadcast') openBriefingMenu(); } });
   } else if (ui.tab === 'home' && ui.homePhase === 'house') {
     player.play(['04', '06'], { loop: true });
   }
@@ -1617,7 +1665,7 @@ function playCelebrate() {
       ui.mainPhase = 'broadcast';
       ui.menuVisible = false;
       applyOverlays();
-      player.play(['02'], { loop: true });
+      playMainBroadcastOnce();
     } else {
       resumeBase();
     }
@@ -1649,7 +1697,7 @@ function resumeBase() {
     ui.mainPhase = 'broadcast';
     ui.menuVisible = false;
     applyOverlays();
-    player.play(['02'], { loop: true });
+    playMainBroadcastOnce();
   } else if (ui.tab === 'home') {
     if (ui.homePhase === 'interior') { applyOverlays(); player.play(['10'], { loop: true }); }
     else if (ui.homePhase === 'wardrobe-preview') { applyOverlays(); player.play([previewClip()], { loop: true }); }
@@ -1722,7 +1770,7 @@ function toggleEvent(listName, id) {
   renderBoard();
   applyOverlays();
   if (ev.done) {
-    if (board.open) { peekBoard(true); player.play(['04'], { loop: false, onEnd: () => { peekBoard(false); player.play(ui.tab === 'home' ? ['07'] : ['02'], { loop: true }); } }); }
+    if (board.open) { peekBoard(true); player.play(['04'], { loop: false, onEnd: () => { peekBoard(false); player.play(ui.tab === 'home' ? ['07'] : ['01'], ui.tab === 'home' ? { loop: true } : { loop: false, onEnd: () => { if (ui.tab === 'main' && ui.mainPhase === 'broadcast') openBriefingMenu(); } }); } }); }
     else playTodoClap();
   }
 }
@@ -1840,6 +1888,7 @@ function renderWardrobe() {
   if (homeHint) homeHint.hidden = inWardrobe;
   const showDr = inWardrobe && ui.dressroom && !board.open && !ui.celebrating && !!state.settings.overlays;
   dressroomEl.hidden = !showDr;
+  try { video.classList.toggle('is-dressroom', showDr); } catch (err) { /* noop */ }
   if (!showDr) return;
   buildDressroom();
   const curName = OUTFIT_NAME[state.outfit] || '기본 복';
@@ -2233,8 +2282,7 @@ if (interiorTap) {
   });
 }
 
-/* v3 레이어 합성 시작 */
-if (initChroma()) requestAnimationFrame(chromaLoop);
+/* v3 레이어 합성 비활성화 — 원본 클린 클립을 그대로 재생한다 (집 안 이동·v3 장면은 원본과 달라 사용 안 함) */
 
 /* 상단: 오버레이 토글 */
 overlayToggle.addEventListener('click', () => {
@@ -2308,7 +2356,7 @@ function resetIdleTimer() {
 function maybeIdleReaction() {
   if (document.hidden || board.open || !state.settings.overlays || ui.celebrating) return;
   if (ui.tab === 'main' && ui.mainPhase === 'broadcast' && video.paused === false) {
-    player.play(['r-music', '02'], { loop: true });
+    player.play(['r-music', '01'], { loop: true });
   } else if (ui.tab === 'home' && ui.homePhase === 'house') {
     player.play(['r-wave', '06'], { loop: true });
   }
