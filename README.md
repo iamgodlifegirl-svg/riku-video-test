@@ -221,3 +221,15 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - 바뀐 파일: `app.js`, `index.html`, `media/01_broadcast-unified.mp4`, `media/03_briefing_menu-thinking-loop.mp4`(신규), `media/03_briefing_menu-thinking-loop-poster.jpg`(신규), `README.md`.
 - 테스트(로컬): `broadcast_verify.py` 34/34 · `test-runner-playwright.py` 123/123 · `opening_smoke.py` 24/24 · `bubble_fit_check.py` 12/12 · `verify_final.py` 30/30 · `verify_gakuran.py` 25/25 · `verify_hook.py` 7/7 모두 PASS. (`test-runner-playwright.py` 의 디데이·이월 검사는 2026-12-21 하드코딩을 실행일 기준 날짜 계산으로 바꿔 12-22 이후에도 통과한다.)
 - 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.
+
+## 2026-12-22 추가 14 — 아잉(민트) 날개옷 12종 장면·오프닝 반영
+- **민트 후드(`state.outfit === 'mint'`) 장면 세트**: `media/scene-outfits.json` 의 `outfits.mint` 에 아잉(민트) 날개옷 세트 클립 14개를 등재했다(원본 클립 파일명 → `media/NN_…_mint.mp4` 로 재생). 원본 12종 세트 중 2종은 같은 영상을 재사용한다: `reaction_dialogue-smile_mint.mp4` ← `15_dialogue_riku-talk_mint.mp4`(리쿠 웃음), `reaction_wave_mint.mp4` ← `06_house_idle-greet_mint.mp4`(집 앞 손 흔들기).
+  - 등재 클립: `01_broadcast-unified.mp4`, `03_briefing_menu-thinking-loop.mp4`, `04_briefing_check-clap.mp4`, `06_house_idle-greet.mp4`, `07_house_mailbox-idle.mp4`, `08_house_celebrate.mp4`, `09_house_enter.mp4`, `12_exercise_loop.mp4`, `13_exercise_ask.mp4`, `14_dialogue_kuri-talk.mp4`, `15_dialogue_riku-talk.mp4`, `reaction_exercise-clap.mp4`, `reaction_dialogue-smile.mp4`, `reaction_wave.mp4`.
+  - **아직 없는 클립은 기본 클립 그대로**: `10_house-interior_idle.mp4`, `11_house_exit.mp4`, `18_wardrobe_preview.mp4` 은 세트에 없어 목록에 넣지 않았다(민트 상태에서도 요청·재생 모두 기본 `media/NN_….mp4`, 404 요청 없음). 민트 옷장 미리보기 배경은 기존처럼 `previewClip()` 이 `20_wardrobe_done.mp4`(기본 파일)를 쓴다.
+  - **포스터도 옷별로**: `setVideo` 가 `03t` 처럼 `poster` 가 있는 클립은 `outfitScenePoster()` 로 `media/03_briefing_menu-thinking-loop_mint-poster.jpg`(루프 첫 프레임에서 추출)를 붙인다. `?v=` 가 붙은 클립(01u·03t)도 영상 오류 시 원래 클립으로 폴백하도록 오류 핸들러의 파일 비교에서 쿼리스트링을 뺐다.
+- **민트 오프닝**: `state.outfit === 'mint'` 이면 오프닝이 `media/opening/opening_mint.mp4`(1280×720·60fps·6.97초, 아잉 날개옷)와 `media/opening/opening_mint-poster.jpg`(5.5초 프레임)로 재생된다. 민트 오프닝 로드 실패 시 기본 오프닝으로 한 번 폴백한다. 기본 복 오프닝(`opening-basic.mp4`)은 그대로다.
+- **원본 파일**: 모두 `work/slack-muse-review/mint-wing*` 의 검증된 원본을 변환 없이 그대로 복사했다(예: `01_broadcast-unified_mint.mp4` MD5 `98f1a228174a1432df5884b0a7840435`, `opening_mint.mp4` MD5 `f4cc9d68db1259a652101102babc09d9`).
+- **캐시 버스터 `750ec415`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`(OPENING_SRC·OPENING_SRC_MINT·OPENING_POSTER·OPENING_POSTER_MINT·01u·03t 의 `?v=`).
+- 바뀐 파일: `app.js`, `index.html`, `media/scene-outfits.json`, `README.md`, 신규 미디어 17개(장면 `*_mint.mp4` 14개 + `opening/opening_mint.mp4` 1개 + 포스터 `*_mint-poster.jpg` 1개·`opening/opening_mint-poster.jpg` 1개).
+- 테스트(로컬): 새 검증 `work/mint-outfit-verify/verify_mint.py` 29/29 PASS · `test-runner-playwright.py` 123/123 · `broadcast_verify.py` 34/34 · `opening_smoke.py` 24/24 · `verify_final.py` 30/30 · `verify_gakuran.py` 25/25 · `verify_hook.py` 6/7(실패 1건은 "매니페스트가 비어 있다"는 이전 기준선 단언 — 이제 민트 세트가 등재되어 의도대로 바뀐 것).
+- 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.

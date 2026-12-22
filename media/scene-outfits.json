@@ -1,7 +1,22 @@
 {
-  "_note": "옷별 장면 영상 세트 목록 — media/NN_…_<옷이름>.mp4 파일이 실제로 있을 때만 outfits[옷이름] 배열에 원래 클립 파일명을 적는다(예: \"mint\": [\"18_wardrobe_preview.mp4\", \"20_wardrobe_done.mp4\"]). 비어 있으면 모든 장면은 기본 클립 media/NN_….mp4 를 그대로 쓴다. 적은 파일이 없으면 앱이 원래 클립으로 조용히 폴백한다. 옷 이름: mint · gakuran · red-raglan (기본 복은 기본 클립 그대로).",
+  "_note": "옷별 장면 영상 세트 목록 — media/NN_…_<옷이름>.mp4 파일이 실제로 있을 때만 outfits[옷이름] 배열에 원래 클립 파일명을 적는다(예: \"mint\": [\"01_broadcast-unified.mp4\", \"03_briefing_menu-thinking-loop.mp4\"]). 비어 있으면 모든 장면은 기본 클립 media/NN_….mp4 를 그대로 쓴다. 적은 파일이 없으면 앱이 원래 클립으로 조용히 폴백한다. 포스터가 있는 클립은 포스터도 media/NN_…_<옷이름>-poster.jpg 로 바꿔 쓴다. 옷 이름: mint · gakuran · red-raglan (기본 복은 기본 클립 그대로).",
   "outfits": {
-    "mint": [],
+    "mint": [
+      "01_broadcast-unified.mp4",
+      "03_briefing_menu-thinking-loop.mp4",
+      "04_briefing_check-clap.mp4",
+      "06_house_idle-greet.mp4",
+      "07_house_mailbox-idle.mp4",
+      "08_house_celebrate.mp4",
+      "09_house_enter.mp4",
+      "12_exercise_loop.mp4",
+      "13_exercise_ask.mp4",
+      "14_dialogue_kuri-talk.mp4",
+      "15_dialogue_riku-talk.mp4",
+      "reaction_exercise-clap.mp4",
+      "reaction_dialogue-smile.mp4",
+      "reaction_wave.mp4"
+    ],
     "gakuran": [],
     "red-raglan": []
   }

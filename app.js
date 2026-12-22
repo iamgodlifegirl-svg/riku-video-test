@@ -38,9 +38,12 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = 'c8a1f3d2';
+const ASSET_VER = '750ec415';
+/* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
+const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
 const OPENING_POSTER = `media/opening/opening-poster.jpg?v=${ASSET_VER}`;
+const OPENING_POSTER_MINT = `media/opening/opening_mint-poster.jpg?v=${ASSET_VER}`;
 const OPENING_KEY = 'riku-opening-seen';
 const OPENING_CROSS_SEC = 0.62;    // 영상 끝나기 이만큼 전에 아래 통합 아침 방송(01u)을 시작하고 오프닝을 fade-out(크로스페이드)
 const OPENING_FADE_MS = 420;       // 자연 전환 fade-out (styles.css .opening transition 0.42s 와 맞춤)
@@ -996,7 +999,8 @@ function chromaLoop(ts) {
        예: { "outfits": { "mint": ["18_wardrobe_preview.mp4", "20_wardrobe_done.mp4"] } }
      그러면 그 클립은 media/NN_…_<옷이름>.mp4 로 재생한다(옷 이름: basic · mint · gakuran, 나중에 red-raglan).
    · 적어 둔 파일이 실제로 없어 영상 오류가 나면 원래 클립(media/NN_….mp4)으로 조용히 폴백한다.
-   · 지금은 outfits 가 비어 있어 요청·재생 모두 이전과 똑같다(없는 파일을 찔러 보는 404 요청도 없다). */
+   · 포스터가 있는 클립(03t)은 포스터도 media/NN_…_<옷이름>-poster.jpg 로 바꿔 쓴다(없으면 원래 포스터).
+   · 지금은 outfits.mint 에 아잉(민트) 날개옷 12종 세트가 적혀 있다(10·11·18 은 아직 없어 기본 클립으로 폴백). */
 const OUTFIT_SCENE_TAG = { default: 'basic', mint: 'mint', gakuran: 'gakuran', 'red-raglan': 'red-raglan' };
 const OUTFIT_SCENE_MANIFEST = 'media/scene-outfits.json';
 let outfitSceneOutfits = {};          // { mint: ['18_....mp4', ...], ... }
@@ -1013,6 +1017,13 @@ function outfitSceneFile(clip) {
   if (!hasOutfitScene(clip)) return clip.file;
   const variant = clip.file.replace(/\.mp4$/, `_${outfitSceneTag()}.mp4`);
   return outfitSceneFailed.has(`media/${variant}`) ? clip.file : variant;
+}
+function outfitScenePoster(clip) {
+  if (!clip.poster) return '';
+  if (!hasOutfitScene(clip)) return clip.poster;
+  const variant = clip.file.replace(/\.mp4$/, `_${outfitSceneTag()}.mp4`);
+  if (outfitSceneFailed.has(`media/${variant}`)) return clip.poster;
+  return clip.poster.replace(/(-poster\.jpg)(\?.*)?$/, `_${outfitSceneTag()}$1$2`);
 }
 function loadOutfitSceneManifest() {
   if (outfitSceneManifestAsked) return;
@@ -1037,7 +1048,9 @@ function setVideo(clip, nativeLoop) {
   currentClipKey = clip.file.replace(/\.mp4$/, '');
   try { video.classList.remove('is-idol-bounce'); } catch (err) { /* noop */ }
   // 고민 루프(03t)는 첫 프레임과 같은 포스터를 붙여, src 교체 중 잠깐의 빈 화면(로딩)도 같은 그림으로 덮는다
-  if (clip.poster) video.setAttribute('poster', clip.poster); else video.removeAttribute('poster');
+  // (옷별 세트가 있으면 포스터도 NN_…_<옷이름>-poster.jpg 로 맞춘다)
+  const poster = outfitScenePoster(clip);
+  if (poster) video.setAttribute('poster', poster); else video.removeAttribute('poster');
   if (currentSrc === src) {
     video.loop = !!nativeLoop;
     try { video.currentTime = clip.startAt || 0; } catch (err) { /* noop */ }
@@ -1069,9 +1082,10 @@ video.addEventListener('ended', () => { if (broadcastSync.active) broadcastFinis
 video.addEventListener('error', () => {
   const attr = video.getAttribute('src');
   if (!attr) return;
+  const attrFile = attr.split('?')[0];       // ?v= 캐시 버스터를 뺀 파일 경로(01u·03t 처럼 v 가 있는 클립도 폴백 판정)
   // 옷별 장면(_<옷이름>.mp4)을 불러오지 못하면 토스트 없이 원래 클립으로 조용히 폴백한다
-  if (currentClip && attr === `media/${outfitSceneFile(currentClip)}` && attr !== `media/${currentClip.file}`) {
-    outfitSceneFailed.add(attr);
+  if (currentClip && attrFile === `media/${outfitSceneFile(currentClip)}` && attrFile !== `media/${currentClip.file}`) {
+    outfitSceneFailed.add(attrFile);
     setVideo(currentClip, currentClipNativeLoop);
     return;
   }
@@ -2961,6 +2975,15 @@ let openingRaf = 0;
 let openingAppStarted = false;
 let openingBlocked = false;
 let openingHintTimer = 0;
+let openingMintFailed = false;     // 민트 오프닝(opening_mint.mp4) 로드 실패 → 기본 오프닝으로 한 번 폴백
+
+/* 지금 입은 옷(state.outfit)에 맞는 오프닝 영상·포스터 — 민트 후드는 아잉 날개옷 오프닝 */
+function openingSrcForOutfit() {
+  return (state.outfit === 'mint' && !openingMintFailed) ? OPENING_SRC_MINT : OPENING_SRC;
+}
+function openingPosterForOutfit() {
+  return state.outfit === 'mint' ? OPENING_POSTER_MINT : OPENING_POSTER;
+}
 
 function openingForced() {
   try { return new URLSearchParams(location.search).get('opening') === '1'; } catch (err) { return false; }
@@ -3085,6 +3108,7 @@ function startOpening() {
   openingActive = true;
   openingBlocked = false;
   openingAppStarted = false;
+  openingMintFailed = false;
   document.body.classList.remove('opening-reveal');
   document.body.classList.add('is-opening');   // 스테이지 아래 영역(.tabs·.panels) 숨김
   openingEl.hidden = false;
@@ -3105,11 +3129,22 @@ function startOpening() {
   v.setAttribute('disablepictureinpicture', '');
   v.setAttribute('controlslist', 'nodownload noplaybackrate noremoteplayback');
   v.setAttribute('aria-label', '모여봐요 리쿠의 숲 오프닝');
-  v.poster = OPENING_POSTER;
-  v.src = OPENING_SRC;
+  v.poster = openingPosterForOutfit();
+  v.src = openingSrcForOutfit();
   openingEl.insertBefore(v, openingHint);
   v.addEventListener('ended', () => { if (openingActive) revealFirstScene('natural'); });
-  v.addEventListener('error', () => { if (openingActive) finishOpeningNow(); });
+  v.addEventListener('error', () => {
+    if (!openingActive) return;
+    // 민트 오프닝을 못 불러오면 기본 오프닝으로 한 번 폴백하고, 그것도 실패하면 오프닝을 닫고 첫 장면으로
+    if (state.outfit === 'mint' && !openingMintFailed) {
+      openingMintFailed = true;
+      v.poster = OPENING_POSTER;
+      v.src = OPENING_SRC;
+      tryPlayOpening();
+      return;
+    }
+    finishOpeningNow();
+  });
   tryPlayOpening();
 }
 
@@ -3145,7 +3180,7 @@ function init() {
   renderStudy();
   renderExercise();
   applyOverlays();
-  loadOutfitSceneManifest();      // 옷별 장면 영상 세트 목록(media/scene-outfits.json) 읽기 — 지금은 비어 있음
+  loadOutfitSceneManifest();      // 옷별 장면 영상 세트 목록(media/scene-outfits.json) 읽기 — mint 12종 세트 반영
 
   /* 탭 UI 초기 상태 */
   $$('.tab').forEach((b) => {
