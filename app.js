@@ -38,7 +38,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = 'e3b7d6a2';
+const ASSET_VER = '5d0a7f3c';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -87,7 +87,7 @@ const CLIPS = {
   /* 03 — 예전 메뉴 등장 클립(지금은 01u 에 포함 + 메뉴 배경은 03t). 파일은 남겨 둔다. */
   '03': { file: '03_briefing_menu-appear.mp4' },
   '04': { file: '04_briefing_check-clap.mp4' },
-  '05': { file: '05_briefing_panel-open.mp4' },
+  '05': { file: '05_briefing_panel-open.mp4' },       // 사용 안 함 — 메뉴 탭 시 05 없이 바로 게시판 열림 (2026-12-23)
   '06': { file: '06_house_idle-greet.mp4' },
   '07': { file: '07_house_mailbox-idle.mp4' },
   '08': { file: '08_house_celebrate.mp4' },
@@ -1490,19 +1490,14 @@ function openBriefingMenu() {
   player.play(['03t'], { loop: true });        // 4초 고민 루프를 끊김 없이 반복 재생
 }
 
-/* 메뉴 항목 탭 → 05 클립 직행 → 바로 브리핑 게시판 (”잠깐만~” 말풍선 없음) */
+/* 메뉴 항목 탭 → 05 없이 바로 브리핑 게시판 (”잠깐만~” 말풍선 없음, 2026-12-23)
+   배경은 고민 루프(03t, 기본 복·민트 모두 포함)를 끊지 않고 그대로 반복 재생한다. */
 function openBriefing(tabKey) {
   ui.mainPhase = 'panel';
   ui.menuVisible = false;
   hideBubble();
   applyOverlays();
-  player.play(['05'], {
-    loop: false,
-    onEnd: () => {
-      if (ui.tab !== 'main' || ui.mainPhase !== 'panel') return;
-      openBoard('briefing', tabKey);
-    },
-  });
+  openBoard('briefing', tabKey);
 }
 
 /* ───────── 브리핑 메뉴 글자 편집(연필 버튼) ─────────
