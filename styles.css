@@ -117,6 +117,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
   pointer-events: none;
 }
 
+/* 장면 전환 동안 직전 #bgVideo 프레임을 그대로 덮어 빈 화면(깜빡임)을 막는 캔버스 커버
+   · DOM 순서상 #bgVideo 바로 뒤 → 영상 위, z-index 1+ 인 오버레이 UI(시계·말풍선·게시판) 아래
+   · 포인터 이벤트 없음 · hidden 이면 표시하지 않음 */
+.freeze-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  background: transparent;
+}
+.freeze-canvas[hidden] { display: none !important; }
+
 /* 영상 위 오버레이 레이어 — 22849db 원래 값 그대로 (z-index: 1) */
 .chrome { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 

@@ -42,11 +42,11 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 | 01u | 01_broadcast-unified.mp4 | 통합 아침 방송: 말하기(0~17.65s) → 박수(17.65~22.30s) → 메뉴 등장(22.30~25.29s)을 한 파일로 이어 붙인 960×540·24fps·무음 클립 |
 | 02 | 02_resident-center_broadcast-talk.mp4 | 아침 방송 루프 (이전 클립 — 지금은 01u 사용) |
 | 03 | 03_briefing_menu-appear.mp4 | 방송 말풍선 ④/건너뛰기 → 메뉴 등장 (마지막 프레임에서 정지) |
-| 04 | 04_briefing_check-clap.mp4 | 항목 체크 → 박수 (게시판은 잠깐 내려가 박수를 보여줌) |
+| 04 | 04_briefing_check-clap.mp4 | (메인 탭) 항목 체크 → 박수 — 게시판은 잠깐 내려가 박수를 보여줌. **홈 탭에서는 쓰지 않음**(2026-12-23) |
 | 05 | 05_briefing_panel-open.mp4 | 메뉴 항목 탭 → 브리핑 열림 |
 | 06 | 06_house_idle-greet.mp4 | 홈(집 앞) 대기 루프 |
 | 07 | 07_house_mailbox-idle.mp4 | 우체통 게시판이 열려 있는 동안의 배경 |
-| 08 | 08_house_celebrate.mp4 | 홈: 할 일 0개 축하 ① (집 앞) |
+| 08 | 08_house_celebrate.mp4 | 홈: 할 일 0개 축하 / 홈에서의 박수·리액션(2026-12-23부터 홈의 04 대체) |
 | 09 | 09_house_enter.mp4 | 집 문 탭 → 들어가기 |
 | 10 | 10_house-interior_idle.mp4 | 집 안 대기 (0.12초부터 재생) |
 | 11 | 11_house_exit.mp4 | 나가기 → 집 앞으로 |
@@ -54,8 +54,8 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 | 13 | 13_exercise_ask.mp4 | 운동 질문 구간 |
 | 14 | 14_dialogue_kuri-talk.mp4 | 공부: 쿠리 말풍선 구간 |
 | 15 | 15_dialogue_riku-talk.mp4 | 공부: 리쿠 답변 구간 |
-| 16 | 16_complete_jump.mp4 | 홈: 할 일 0개 축하 ② |
-| 17 | 17_complete_celebrate.mp4 | 홈: 할 일 0개 축하 ③ |
+| 16 | 16_complete_jump.mp4 | 사용 안 함 — 광장 완료 영상(2026-12-23 제거) |
+| 17 | 17_complete_celebrate.mp4 | 사용 안 함 — 광장 완료 영상(2026-12-23 제거) |
 | 18 | 18_wardrobe_preview.mp4 | 옷장 미리보기 (기본 복) |
 | 19 | 19_wardrobe_change.mp4 | 옷 갈아입기 (기본 복 → 민트 후드) |
 | 20 | 20_wardrobe_done.mp4 | 갈아입기 완료 (민트 후드) |
@@ -76,7 +76,7 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
   - **리쿠** 탭 → 리액션 → `06` + 남은 할 일 개수 말풍선.
   - **집 문** 탭 → `09` → `10` **집 내부**.
 - 집 안(`10` 루프): **옷장** 탭 → `18` 미리보기 + 옷장 카드(민트 후드 → `19` → `20`), **나가기**(왼쪽 위 투명 핫스팟) → `11` → `06`.
-- 할 일이 0개가 되면 홈에서 `08 → 16 → 17` 축하 시퀀스 후 원래 장면 복귀. (메인 탭에서는 축하 클립 없음)
+- 할 일이 0개가 되면 홈에서 `08` 집 앞 축하 클립만 재생하고 끝나면 `06` 으로 복귀한다(광장 영상 `16`·`17` 은 2026-12-23 제거). 홈 탭에서는 주민센터 `04` 를 절대 틀지 않고, 우체통 게시판·전체 선택에서 항목을 체크하면 `08`(게시판은 잠깐 peek) 뒤 `07`/`06` 으로 돌아간다. (메인 탭에서는 `04` 박수 그대로, 축하 클립 없음)
 
 ### 운동 탭
 - 진입: `13` 질문 → `12` 루프. 말풍선 `오늘 운동 끝나셨나요?` 안 오른쪽 **「예!」** 버튼 탭 → `reaction_exercise-clap` → `12`. 리쿠 탭 → 다시 질문. 시간 기록 폼 유지.
@@ -233,3 +233,14 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - 바뀐 파일: `app.js`, `index.html`, `media/scene-outfits.json`, `README.md`, 신규 미디어 17개(장면 `*_mint.mp4` 14개 + `opening/opening_mint.mp4` 1개 + 포스터 `*_mint-poster.jpg` 1개·`opening/opening_mint-poster.jpg` 1개).
 - 테스트(로컬): 새 검증 `work/mint-outfit-verify/verify_mint.py` 29/29 PASS · `test-runner-playwright.py` 123/123 · `broadcast_verify.py` 34/34 · `opening_smoke.py` 24/24 · `verify_final.py` 30/30 · `verify_gakuran.py` 25/25 · `verify_hook.py` 6/7(실패 1건은 "매니페스트가 비어 있다"는 이전 기준선 단언 — 이제 민트 세트가 등재되어 의도대로 바뀐 것).
 - 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.
+
+## 2026-12-23 추가 15 — 홈 완료 리액션(04 제거·08만) · 광장 완료 영상(16·17) 제거 · 전환 깜빡임 수정
+- **홈 탭에서 주민센터 `04` 금지**: `handleTodoChange`(마지막 할 일)·`playTodoClap`·`toggleAllBoard`(전체)·`toggleEvent` 모두 `ui.tab === 'home'` 이면 `04_briefing_check-clap` 을 틀지 않고 집 앞 축하 `08_house_celebrate` 로 반응한다.
+  - 홈 우체통 게시판에서 할 일/일정 체크(마지막이 아닐 때): 게시판 peek → `08` → peek 해제 + `07` 우체통 앞 루프.
+  - 홈에서 마지막 할 일 체크·전체 선택: 바로 `playCelebrate()` → `08` (게시판은 조용히 닫힘) → 끝나면 `resumeBase()` → `06`.
+  - 홈·게시판 닫힘 `playTodoClap()`: `['08', '06']` 루프. 메인 탭 `04` 박수는 그대로.
+- **광장 완료 영상 `16`·`17` 제거**: `playCelebrate()` 는 홈에서 `['08']` 하나만 재생한다(기본 복 광장 영상 2개가 연달아 나오던 문제). CLIPS 정의는 남겨 두되 어디서도 재생하지 않는다.
+- **전환 깜빡임 제거**: `setVideo()` 의 `video.removeAttribute('src'); video.load();` 를 제거하고, src 를 바꾸기 전 `freezeCurrentFrame()` 이 지금 `#bgVideo` 프레임을 `.stage` 안 `#freezeCanvas`(DOM 상 `#bgVideo` 바로 다음, `pointer-events: none`, 오버레이 UI 아래)에 복사해 덮는다. 새 클립이 `playing` 하면 `requestAnimationFrame` 한 번 뒤 캔버스를 숨기고, 재생이 시작되지 않아도 1.5초 안전 타이머가 숨긴다. `drawImage` 는 try/catch(준비 안 됨·제약 시 캔버스 없이 기존 전환).
+- **캐시 버스터 `e3b7d6a2`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`.
+- 바뀐 파일: `app.js`, `index.html`, `styles.css`, `README.md`.
+- 테스트(로컬): 새 검증 `work/finish-reaction-verify/verify_fix.py` 20/20 PASS · `work/mint-outfit-verify/verify_mint.py` · `work/riku-forest-web-shots3/test-runner-playwright.py` · `broadcast_verify.py` · `opening_smoke.py` 결과는 handoff 보고 참조.

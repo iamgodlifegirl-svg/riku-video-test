@@ -8,7 +8,7 @@
   <meta name="description" content="모여봐요 리쿠의 숲 — iPhone/iPad Safari 탭 상호작용 테스트용 웹 앱 (데모 데이터)">
   <title>모여봐요 리쿠의 숲 · 탭 상호작용 테스트</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A1%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=750ec415">
+  <link rel="stylesheet" href="styles.css?v=e3b7d6a2">
 </head>
 <body>
 <div class="app" id="app">
@@ -32,6 +32,8 @@
       <video id="bgVideo" class="bg-video" muted playsinline autoplay preload="auto"
              disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback"
              aria-label="배경 모션 영상"></video>
+      <!-- 장면 전환 동안 직전 프레임을 잠깐 덮어 빈 화면(깜빡임)을 막는 캔버스 — #bgVideo 바로 위, 오버레이 UI 아래 -->
+      <canvas id="freezeCanvas" class="freeze-canvas" aria-hidden="true" hidden></canvas>
       <!-- 홈 집 안: 바닥 빈 곳을 터치하면 리쿠가 그리로 걸어감 (소품 핫스팟보다 아래 z-index) -->
       <div class="interior-tap" id="interiorTap" hidden aria-hidden="true"></div>
 
@@ -300,6 +302,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=750ec415"></script>
+<script src="app.js?v=e3b7d6a2"></script>
 </body>
 </html>

@@ -38,7 +38,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = '750ec415';
+const ASSET_VER = 'e3b7d6a2';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -98,8 +98,8 @@ const CLIPS = {
   '13': { file: '13_exercise_ask.mp4' },
   '14': { file: '14_dialogue_kuri-talk.mp4' },
   '15': { file: '15_dialogue_riku-talk.mp4' },
-  '16': { file: '16_complete_jump.mp4' },
-  '17': { file: '17_complete_celebrate.mp4' },
+  '16': { file: '16_complete_jump.mp4' },        // 사용 안 함 — 광장 완료 영상(2026-12-23 제거)
+  '17': { file: '17_complete_celebrate.mp4' },   // 사용 안 함 — 광장 완료 영상(2026-12-23 제거)
   '18': { file: '18_wardrobe_preview.mp4' },
   '19': { file: '19_wardrobe_change.mp4' },
   '20': { file: '20_wardrobe_done.mp4' },
@@ -279,6 +279,7 @@ const board = { open: false, type: null, tab: 'todos' };
 
 const stage = $('#stage');
 const video = $('#bgVideo');
+const freezeCanvas = $('#freezeCanvas');
 const charRiku = $('#charRiku');
 const charKuri = $('#charKuri');
 const charHamtaro = $('#charHamtaro');
@@ -1040,6 +1041,39 @@ function loadOutfitSceneManifest() {
     .catch(() => {});
 }
 
+/* ───── 장면 전환 깜빡임 방지: 직전 프레임을 캔버스에 잠깐 붙잡아 덮는다 ─────
+   · setVideo 가 src 를 바꾸기 전에 지금 #bgVideo 에 그려진 프레임을 #freezeCanvas(스테이지 커버)로 복사해 보여 준다.
+   · 새 클립이 실제로 재생을 시작(playing)하면 다음 프레임(requestAnimationFrame)에 캔버스를 숨긴다.
+   · 1.5초 안전 타이머로 어떤 경우에도 캔버스가 화면에 남지 않는다. */
+let freezeToken = 0;
+let freezeHideTimer = 0;
+function hideFreezeFrame() {
+  freezeToken += 1;
+  if (freezeHideTimer) { clearTimeout(freezeHideTimer); freezeHideTimer = 0; }
+  if (freezeCanvas && !freezeCanvas.hidden) freezeCanvas.hidden = true;
+}
+function freezeCurrentFrame() {
+  if (!freezeCanvas) return;
+  try {
+    if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+    const w = video.videoWidth;
+    const h = video.videoHeight;
+    if (freezeCanvas.width !== w) freezeCanvas.width = w;
+    if (freezeCanvas.height !== h) freezeCanvas.height = h;
+    const ctx = freezeCanvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, w, h);
+    freezeCanvas.hidden = false;
+    freezeToken += 1;
+    const token = freezeToken;
+    if (freezeHideTimer) clearTimeout(freezeHideTimer);
+    freezeHideTimer = setTimeout(() => { if (freezeToken === token) hideFreezeFrame(); }, 1500);
+  } catch (err) {
+    // 프레임을 복사할 수 없으면(준비 안 됨·보안 제약 등) 캔버스를 쓰지 않고 원래대로 전환한다
+    try { freezeCanvas.hidden = true; } catch (e) { /* noop */ }
+  }
+}
+
 function setVideo(clip, nativeLoop) {
   // 영상은 원래 클린 클립(media/*.mp4) 그대로 — v3로 새로 그린 장면은 쓰지 않는다
   currentClip = clip;
@@ -1059,7 +1093,7 @@ function setVideo(clip, nativeLoop) {
   }
   currentSrc = src;
   try { video.pause(); } catch (err) { /* noop */ }
-  try { video.removeAttribute('src'); video.load(); } catch (err) { /* noop */ }
+  freezeCurrentFrame();       // src 를 바꾸기 전 직전 프레임을 캔버스에 덮어 빈 화면(깜빡임)을 막는다
   video.loop = !!nativeLoop;
   video.src = src;
   video.load();
@@ -1076,6 +1110,12 @@ function setVideo(clip, nativeLoop) {
 }
 
 video.addEventListener('ended', () => player.handleEnded());
+/* 새 클립이 실제 재생을 시작하면 그 다음 프레임에 깜빡임 방지 캔버스를 숨긴다 (안전 타이머 1.5초는 freezeCurrentFrame 쪽) */
+video.addEventListener('playing', () => {
+  if (!freezeCanvas || freezeCanvas.hidden) return;
+  const token = freezeToken;
+  requestAnimationFrame(() => { if (freezeToken === token) hideFreezeFrame(); });
+});
 /* 아침 방송(01u) 자동 넘김용 — 영상 시각(timeupdate)과 끝(ended)을 말풍선 줄·메뉴에 반영한다 */
 video.addEventListener('timeupdate', () => { if (broadcastSync.active) broadcastSyncTick(); });
 video.addEventListener('ended', () => { if (broadcastSync.active) broadcastFinishToMenu(); });
@@ -2070,8 +2110,12 @@ function toggleAllBoard() {
   const after = remainingTodos();
   if (next) {
     if (before > 0 && after === 0) {
-      if (board.open) peekBoard(true);
-      player.play(['04'], { loop: false, onEnd: () => playCelebrate() });
+      if (ui.tab === 'home') {
+        playCelebrate();                       // 홈에서는 주민센터 04 없이 집 앞 축하 08만
+      } else {
+        if (board.open) peekBoard(true);
+        player.play(['04'], { loop: false, onEnd: () => playCelebrate() });
+      }
     } else {
       playTodoClap();
     }
@@ -2180,14 +2224,24 @@ function peekBoard(on) { boardEl.classList.toggle('is-peek', !!on); }
 /* ─────────────────────────── 할 일 · 일정 조작 ─────────────────────────── */
 
 function playTodoClap() {
+  // 홈 탭에서는 주민센터(04)를 절대 틀지 않는다 — 집 앞 축하(08)로 반응한다.
   if (board.open) {
     peekBoard(true);
+    if (ui.tab === 'home') {
+      player.play(['08'], {
+        loop: false,
+        onEnd: () => {
+          peekBoard(false);
+          player.play(['07'], { loop: true });
+        },
+      });
+      return;
+    }
     player.play(['04'], {
       loop: false,
       onEnd: () => {
         peekBoard(false);
-        if (ui.tab === 'home') player.play(['07'], { loop: true });
-        else playMainBroadcastOnce();
+        playMainBroadcastOnce();
       },
     });
     return;
@@ -2196,13 +2250,13 @@ function playTodoClap() {
     if (ui.mainPhase === 'menu') player.play(['04', '03t'], { loop: true });   // 박수 04 뒤 다시 고민 루프(03t) 반복
     else player.play(['04', '01u'], { loop: false });
   } else if (ui.tab === 'home' && ui.homePhase === 'house') {
-    player.play(['04', '06'], { loop: true });
+    player.play(['08', '06'], { loop: true });   // 홈: 주민센터 04 대신 집 앞 축하 08 → 집 앞 대기 06
   }
 }
 
 function playCelebrate() {
   const line = [{ name: 'リク', text: '오늘의 할 일을 모두 끝냈어! 정말 잘했어! 🎉' }];
-  // 축하 클립(08 집 앞 → 16 → 17 광장)은 홈(집 앞)에서만 재생한다.
+  // 축하 클립(08 집 앞)은 홈에서만 재생한다. 광장 완료 영상(16·17)은 제거했다(2026-12-23).
   // 주민센터(메인) 등 다른 탭에서는 축하 장면을 틀지 않고 말풍선·박수만 보여 준다.
   if (ui.tab !== 'home') {
     if (board.open) closeBoard({ silent: true });
@@ -2224,12 +2278,9 @@ function playCelebrate() {
   if (board.open) closeBoard({ silent: true });
   ui.homePhase = 'celebrate';
   applyOverlays();
-  player.play(['08', '16', '17'], {
+  player.play(['08'], {
     loop: false,
-    onClip: (i, id) => {
-      if (i === 0 || i === 1) burst('confetti');
-      if (id === '17') { burst('confetti'); showBubble(line, { burstPop: true }); }
-    },
+    onClip: () => { burst('confetti'); showBubble(line, { burstPop: true }); },
     onEnd: () => {
       ui.celebrating = false;
       if (ui.tab === 'home') ui.homePhase = 'house';
@@ -2262,8 +2313,9 @@ function resumeBase() {
 
 function handleTodoChange(before, nowDone) {
   const after = remainingTodos();
-  // 방금 마지막 할 일을 완료 → 04 박수 뒤 08 → 16 → 17 축하
+  // 방금 마지막 할 일을 완료 → 홈에서는 04 박수 없이 바로 집 앞 축하(08), 다른 탭은 04 박수 뒤 playCelebrate
   if (nowDone && before > 0 && after === 0) {
+    if (ui.tab === 'home') { playCelebrate(); return; }
     if (board.open) peekBoard(true);
     player.play(['04'], {
       loop: false,
@@ -2318,8 +2370,17 @@ function toggleEvent(listName, id) {
   renderBoard();
   applyOverlays();
   if (ev.done) {
-    if (board.open) { peekBoard(true); player.play(['04'], { loop: false, onEnd: () => { peekBoard(false); player.play(ui.tab === 'home' ? ['07'] : ['01u'], ui.tab === 'home' ? { loop: true } : { loop: false }); } }); }
-    else playTodoClap();
+    if (board.open) {
+      peekBoard(true);
+      if (ui.tab === 'home') {
+        // 홈 우체통 게시판: 주민센터 04 대신 집 앞 축하 08 → 우체통 앞(07) 대기
+        player.play(['08'], { loop: false, onEnd: () => { peekBoard(false); player.play(['07'], { loop: true }); } });
+      } else {
+        player.play(['04'], { loop: false, onEnd: () => { peekBoard(false); player.play(['01u'], { loop: false }); } });
+      }
+    } else {
+      playTodoClap();
+    }
   }
 }
 
