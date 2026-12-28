@@ -258,3 +258,27 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - **4번 기본형 옷장 대기(무한루프) → `media/18_wardrobe_preview.mp4` 교체**: 원본 `wardrobe-idle-loop-final.mp4`(1280×720 · 24fps · 4.00s · 96프레임 · 무음, MD5 `76a17d6cafba0fe3e0f8daa5e048daa9`, 루프 MAE 1.32/255). 기본 복·가쿠란 옷장 배경(`previewClip()` → `18`)이 이 클립으로 바뀐다.
 - **캐시 버스터 `92fa6e2d`**: `index.html`(`styles.css?v=`·`app.js?v=`), `app.js` 의 `ASSET_VER`, 바뀐 클립 `CLIPS['10']`·`CLIPS['18']`·`CLIPS['20']` 에 `v: ASSET_VER`(`?v=`), `OUTFIT_SCENE_MANIFEST` 에도 `?v=${ASSET_VER}`.
 - 바뀐 파일: `app.js`, `index.html`, `media/scene-outfits.json`, `README.md`, `media/10_house-interior_idle_mint.mp4`(신규), `media/20_wardrobe_done_mint.mp4`(신규·기존 민트 클립 보존), `media/20_wardrobe_done.mp4`(교체), `media/18_wardrobe_preview.mp4`(교체).
+
+## 2026-12-28 추가 18 — 탭 이름 수정·기록하기 개편·탭 이름 연동·하단 접기/펼치기(위츄)
+도아 님 지시(스크린샷 `IMG_4369`·`IMG_4370`·`IMG_4371` + 추가 요청 5번)를 반영했다.
+
+- **상단 `영상만` 버튼 제거**: `#overlayToggle` 버튼과 `renderOverlayToggle()`·클릭 핸들러를 삭제했다. 오버레이는 항상 켜짐으로 고정(`loadState()` 에서 `settings.overlays = true`)이라 예전에 `overlays:false` 가 저장돼 있던 기기에서도 화면이 복구된다. 일반 모드에서는 `.top-actions` 줄 자체를 숨기고, 편집자 모드(`?edit=1`)에서는 `편집자 모드 해제` 버튼만 보인다.
+- **나뭇잎 탭 이름 수정 (연필 버튼)**: 4탭 행(`.tabs-wrap`) 오른쪽 위에 30×30 원형 연필 버튼(`#tabEdit`)을 추가했다. 누르면 확인창(`#tabEditConfirm`, 제목 `수정하시겠습니까?`, `예`/`아니오`)이 뜨고, `아니오`(또는 바깥 탭·Esc)는 그대로 닫히며, `예` 는 이름 입력 상태를 연다.
+  - 입력 상태: 나뭇잎 위에 4개 이름 입력칸(`.tab-name-input`, 최대 8자)이 열리고, 연필 버튼과 같은 오른쪽 위 자리가 초록 `수정 저장하기` 버튼(`#tabEdit`)으로 바뀐다. `수정 저장하기` 또는 Enter 로 저장, Esc 로 취소. 저장 중에는 탭 전환이 잠긴다.
+  - 저장값: `state.tabLabels = { main, home, exercise, study }` (기본 `메인`·`홈`·`운동`·`공부`) → `localStorage` 에 저장되어 새로고침 뒤에도 유지. 빈 값은 직전 값으로 되돌린다. 긴 이름은 탭 칸 안에 맞게 글자 크기를 자동으로 줄인다(`fitTabTitle`).
+- **탭 이름 자동 연동**: 탭 이름을 바꾸면 아래 문구가 모두 바뀐 이름으로 자동 반영된다.
+  - **운동 탭**: 말풍선 질문 `오늘 {운동} 끝나셨나요?`, 카드 질문 `.ex-q`, 완료 말풍선 `와! 오늘 {운동} 완료! 정말 멋져요!`·`오늘 {운동} 완료! 정말 멋져!`, 완료/취소 토스트, 체크박스 `aria-label`, 기록 오류 문구.
+  - **공부 탭**: 말풍선 `오늘 {공부} N개 중 M개 했어!`·`오늘 {공부} 항목이 아직 없어!`·`오늘 {공부} 전부 끝냈어! 정말 대단해! 🎉`, 초기화 버튼 `오늘 {공부} 체크 초기화`, 안내 문구 `오늘 {공부}를 몇 개 했는지`, 빈 목록 문구, 초기화 토스트.
+  - **홈 탭**: `{홈} 장면 바로가기`(라벨 + 그룹 aria-label).
+  - 구현: 정적 문구는 `[data-tab-name="<탭>"]` 스팬을 `renderTabLabels()` 가 채우고, 말풍선 줄은 `text: () => ...` 함수로 `tabLabel(tab)` 을 부른다. 저장 직후 화면에 떠 있는 말풍선도 `refreshBubbleText()` 로 즉시 바꾼다.
+- **운동 탭 개편**:
+  - 오른쪽 위 상태 문구를 **`전체완료`** 로 바꿨다(`#exStatus`, 테두리 없는 글자 버튼). 나뭇잎 체크(`#exChk`)와 같은 상태로 토글된다(글자를 눌러도 켜고 꺼짐, `aria-pressed`/`.is-done` 연동). 안내 설명 박스(`말풍선 안 예! ...`)는 삭제했다.
+  - 하단 카드 제목을 **`기록하기`** 로 바꾸고 `항목 작성` 텍스트 입력칸(`#exText`) + `시간(분)` 입력칸(`#exMinutes`) + `기록 저장` 버튼으로 개편했다.
+  - 저장한 기록은 `state.exercise['YYYY-MM-DD'].records = [{ id, text, minutes }]` 에 쌓여 `localStorage` 에 영구 저장된다. 목록(`#exLog`) 각 항목에 `수정`/`삭제` 버튼이 있고, 수정은 그 자리에서 항목·시간 입력칸 + `저장`/`취소`, 삭제는 확인창 뒤 삭제. 빈 항목·1~300 밖 시간은 오류 문구를 보여 준다. 전체완료를 해제해도 기록 목록은 남는다.
+- **공부 탭**: 하단 카드 상단의 `쿠리` 뱃지 + `오늘은 얼마나 똑똑해졌엉?` 줄(`.kuri-row`)을 삭제해 체크리스트가 바로 나온다.
+- **하단 영역 접기/펼치기 (위츄 느낌 토글)**: 나뭇잎 메뉴 바로 아래 중앙에 테두리 없는 작은 날개 + 별 + 날개 SVG 버튼(`#panelsToggle`, `.wichu`, 104×44 터치 영역)을 두었다.
+  - 누르면 하단 패널 `<main id="panels">` 이 접히고/펼쳐진다. 4개 탭 모두에서 동작하며 접힘 상태는 `state.settings.panelsCollapsed` 로 `localStorage` 에 저장된다.
+  - 접힘 상태 피드백: `is-collapsed` 일 때 양쪽 날개가 살짝 내려가고 가운데 별이 45° 회전·축소되며 은은한 노란 빛이 돈다. 누를 때 `wichuPop` 팝, 작은 반짝별은 은은하게 트윙클(모션 최소화 설정 시 정지). 접혀 있어도 버튼은 화면에 남아 다시 눌러 펼칠 수 있다.
+- **캐시 버스터 `7c4e2a91`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`.
+- 바뀐 파일: `app.js`, `index.html`, `styles.css`, `README.md`.
+- 테스트(로컬 390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-tab-verify/verify_tabs.py` 110/110 PASS (스크린샷 `work/riku-tab-verify/shots/local/`). 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.

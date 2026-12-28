@@ -8,7 +8,7 @@
   <meta name="description" content="모여봐요 리쿠의 숲 — iPhone/iPad Safari 탭 상호작용 테스트용 웹 앱 (데모 데이터)">
   <title>모여봐요 리쿠의 숲 · 탭 상호작용 테스트</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A1%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=92fa6e2d">
+  <link rel="stylesheet" href="styles.css?v=7c4e2a91">
 </head>
 <body>
 <div class="app" id="app">
@@ -21,7 +21,7 @@
     <div class="top-actions">
       <!-- 편집자 모드(?edit=1)에서만 보이는 해제 버튼 — 누르면 localStorage·URL 의 편집자 플래그를 지우고 배포 모드로 -->
       <button class="mini-btn editor-off" id="editorOff" type="button" hidden title="편집자 모드 해제 — 일반 배포 링크처럼 보기">편집자 모드 해제</button>
-      <button class="mini-btn" id="overlayToggle" type="button" aria-pressed="false" title="오버레이를 숨기고 영상만 보기">영상만</button>
+      <!-- 2026-12-28 도아 님 지시: 상단 '영상만' 버튼 제거 -->
     </div>
   </header>
 
@@ -150,15 +150,64 @@
   </section>
 
   <!-- ───────────── 4탭 메뉴 ───────────── -->
-  <nav class="tabs" role="tablist" aria-label="메뉴">
-    <button class="tab is-active" role="tab" aria-selected="true" aria-label="메인" data-tab="main" id="tab-main"><span class="tab-ico" aria-hidden="true"><img class="leaf leaf-idle" src="media/leaf/leaf-idle.png" alt=""><img class="leaf leaf-press" src="media/leaf/leaf-press.png" alt=""></span><span class="tab-label"><span class="tab-title">메인</span></span></button>
-    <button class="tab" role="tab" aria-selected="false" aria-label="홈" data-tab="home" id="tab-home"><span class="tab-ico" aria-hidden="true"><img class="leaf leaf-idle" src="media/leaf/leaf-idle.png" alt=""><img class="leaf leaf-press" src="media/leaf/leaf-press.png" alt=""></span><span class="tab-label"><span class="tab-title">홈</span></span></button>
-    <button class="tab" role="tab" aria-selected="false" aria-label="운동" data-tab="exercise" id="tab-exercise"><span class="tab-ico" aria-hidden="true"><img class="leaf leaf-idle" src="media/leaf/leaf-idle.png" alt=""><img class="leaf leaf-press" src="media/leaf/leaf-press.png" alt=""></span><span class="tab-label"><span class="tab-title">운동</span></span></button>
-    <button class="tab" role="tab" aria-selected="false" aria-label="공부" data-tab="study" id="tab-study"><span class="tab-ico" aria-hidden="true"><img class="leaf leaf-idle" src="media/leaf/leaf-idle.png" alt=""><img class="leaf leaf-press" src="media/leaf/leaf-press.png" alt=""></span><span class="tab-label"><span class="tab-title">공부</span></span></button>
-  </nav>
+  <div class="tabs-wrap" id="tabsWrap">
+    <nav class="tabs" id="tabsNav" role="tablist" aria-label="메뉴">
+      <button class="tab is-active" role="tab" aria-selected="true" aria-label="메인" data-tab="main" id="tab-main"><span class="tab-ico" aria-hidden="true"><img class="leaf leaf-idle" src="media/leaf/leaf-idle.png" alt=""><img class="leaf leaf-press" src="media/leaf/leaf-press.png" alt=""></span><span class="tab-label"><span class="tab-title">메인</span></span></button>
+      <button class="tab" role="tab" aria-selected="false" aria-label="홈" data-tab="home" id="tab-home"><span class="tab-ico" aria-hidden="true"><img class="leaf leaf-idle" src="media/leaf/leaf-idle.png" alt=""><img class="leaf leaf-press" src="media/leaf/leaf-press.png" alt=""></span><span class="tab-label"><span class="tab-title">홈</span></span></button>
+      <button class="tab" role="tab" aria-selected="false" aria-label="운동" data-tab="exercise" id="tab-exercise"><span class="tab-ico" aria-hidden="true"><img class="leaf leaf-idle" src="media/leaf/leaf-idle.png" alt=""><img class="leaf leaf-press" src="media/leaf/leaf-press.png" alt=""></span><span class="tab-label"><span class="tab-title">운동</span></span></button>
+      <button class="tab" role="tab" aria-selected="false" aria-label="공부" data-tab="study" id="tab-study"><span class="tab-ico" aria-hidden="true"><img class="leaf leaf-idle" src="media/leaf/leaf-idle.png" alt=""><img class="leaf leaf-press" src="media/leaf/leaf-press.png" alt=""></span><span class="tab-label"><span class="tab-title">공부</span></span></button>
+    </nav>
+    <!-- 2026-12-28 도아 님 지시: 나뭇잎 4개 행 오른쪽 위 연필 버튼 → "수정하시겠습니까?" (예/아니오) → 예 를 누르면 이름 입력 + 같은 자리 "수정 저장하기" 버튼 -->
+    <button class="tab-edit" id="tabEdit" type="button" aria-label="탭 이름 수정" title="탭 이름 수정">
+      <svg class="ico-pencil" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25Zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg>
+      <span class="tab-edit-save" hidden>수정 저장하기</span>
+    </button>
+    <div class="tab-edit-fields" id="tabEditFields" hidden>
+      <input type="text" class="tab-name-input" data-tab-input="main" maxlength="8" placeholder="메인" aria-label="첫 번째 탭 이름">
+      <input type="text" class="tab-name-input" data-tab-input="home" maxlength="8" placeholder="홈" aria-label="두 번째 탭 이름">
+      <input type="text" class="tab-name-input" data-tab-input="exercise" maxlength="8" placeholder="운동" aria-label="세 번째 탭 이름">
+      <input type="text" class="tab-name-input" data-tab-input="study" maxlength="8" placeholder="공부" aria-label="네 번째 탭 이름">
+    </div>
+  </div>
+
+  <!-- ───────────── 하단 영역 접기/펼치기 (위츄 느낌: 작은 날개 + 별 + 날개, 테두리 없는 버튼) ───────────── -->
+  <div class="panels-toggle-row">
+    <button class="panels-toggle" id="panelsToggle" type="button" aria-controls="panels" aria-expanded="true" aria-label="하단 영역 접기" title="하단 영역 접기">
+      <svg class="wichu" viewBox="0 0 128 52" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="wichuWingGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#E4F5FF"/>
+            <stop offset="0.5" stop-color="#A9DCFF"/>
+            <stop offset="1" stop-color="#7FC4F2"/>
+          </linearGradient>
+          <linearGradient id="wichuStarGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#FFF4A8"/>
+            <stop offset="0.55" stop-color="#FFD54A"/>
+            <stop offset="1" stop-color="#FFAE2B"/>
+          </linearGradient>
+        </defs>
+        <g class="wichu-wing-l">
+          <path d="M55 25.5 C47 15 35 7.5 20 6 C14 5.6 11.6 8.8 14.8 11.3 C9.8 12.3 7.2 15.6 10.4 17.8 C6.3 19.2 5.4 22.4 9.4 23.8 C5.4 25.8 6.4 29.2 10.4 29 C8.4 32.2 11.4 34.8 15.6 33.2 C23 30 31 27 37 25.8 C44 24.5 50 26.6 55 27.4 Z" fill="url(#wichuWingGrad)" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M44 24 C36 19.5 26 13.5 16 10.4 M47 26 C36 23 25 19.5 13 19.6 M47 28 C37 28 26 29 15 30.6" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity="0.62"/>
+        </g>
+        <g class="wichu-wing-r">
+          <g transform="translate(128 0) scale(-1 1)">
+            <path d="M55 25.5 C47 15 35 7.5 20 6 C14 5.6 11.6 8.8 14.8 11.3 C9.8 12.3 7.2 15.6 10.4 17.8 C6.3 19.2 5.4 22.4 9.4 23.8 C5.4 25.8 6.4 29.2 10.4 29 C8.4 32.2 11.4 34.8 15.6 33.2 C23 30 31 27 37 25.8 C44 24.5 50 26.6 55 27.4 Z" fill="url(#wichuWingGrad)" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+            <path d="M44 24 C36 19.5 26 13.5 16 10.4 M47 26 C36 23 25 19.5 13 19.6 M47 28 C37 28 26 29 15 30.6" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity="0.62"/>
+          </g>
+        </g>
+        <g class="wichu-star">
+          <path d="M64 7 C66.2 17 71 21.8 81 24 C71 26.2 66.2 31 64 41 C61.8 31 57 26.2 47 24 C57 21.8 61.8 17 64 7 Z" fill="url(#wichuStarGrad)" stroke="#FFFFFF" stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M64 14.5 C64.9 19 66.6 21 70.5 22 C66.6 23 64.9 25 64 29.5 C63.1 25 61.4 23 57.5 22 C61.4 21 63.1 19 64 14.5 Z" fill="#FFFFFF" opacity="0.82"/>
+        </g>
+        <path class="wichu-spark s1" d="M103 7 C103.9 11 105.8 12.9 109.8 13.8 C105.8 14.7 103.9 16.6 103 20.6 C102.1 16.6 100.2 14.7 96.2 13.8 C100.2 12.9 102.1 11 103 7 Z" fill="#FFE27A" stroke="#FFFFFF" stroke-width="0.8"/>
+        <path class="wichu-spark s2" d="M24 37 C24.7 40 26.1 41.4 29.1 42.1 C26.1 42.8 24.7 44.2 24 47.2 C23.3 44.2 21.9 42.8 18.9 42.1 C21.9 41.4 23.3 40 24 37 Z" fill="#FFE27A" stroke="#FFFFFF" stroke-width="0.7"/>
+      </svg>
+    </button>
+  </div>
 
   <!-- ───────────── 탭별 상세 영역 ───────────── -->
-  <main class="panels">
+  <main class="panels" id="panels">
 
     <!-- 메인 (주민센터) -->
     <section class="panel" data-panel="main" role="tabpanel" aria-labelledby="tab-main">
@@ -173,8 +222,8 @@
     <!-- 홈 (집) -->
     <section class="panel" data-panel="home" role="tabpanel" aria-labelledby="tab-home" hidden>
       <div class="scene-row">
-        <span class="scene-row-label">홈 장면 바로가기</span>
-        <div class="scene-switch" role="group" aria-label="홈 장면 바로가기">
+        <span class="scene-row-label"><span data-tab-name="home">홈</span> 장면 바로가기</span>
+        <div class="scene-switch" id="homeSceneSwitch" role="group" aria-label="홈 장면 바로가기">
           <button type="button" data-home-go="house">집 앞</button>
           <button type="button" data-home-go="interior">집 안</button>
           <button type="button" data-home-go="wardrobe">옷장</button>
@@ -202,36 +251,34 @@
     <section class="panel" data-panel="exercise" role="tabpanel" aria-labelledby="tab-exercise" hidden>
       <div class="card exercise-card">
         <div class="ex-head">
-          <p class="ex-q">오늘 운동 끝나셨나요?</p>
-          <span class="ex-status" id="exStatus">아직 오늘 운동 기록이 없어요.</span>
+          <p class="ex-q">오늘 <span data-tab-name="exercise">운동</span> 끝나셨나요?</p>
+          <!-- 2026-12-28: 오른쪽 상태 문구를 '전체완료'로 바꾸고 나뭇잎 체크와 토글 연동(글자를 눌러도 체크가 바뀐다) -->
+          <button type="button" class="ex-status" id="exStatus" aria-pressed="false" title="전체완료 체크 켜기/끄기">전체완료</button>
           <button type="button" class="chk ex-chk" id="exChk" role="checkbox" aria-checked="false" aria-label="오늘 운동 완료"></button>
         </div>
-        <p class="hint">말풍선 안 <b class="hl">예!</b> 버튼을 누르면 오늘 운동 완료로 기록돼요. 오른쪽 <b class="hl">나뭇잎 체크</b>로도 켜고 끌 수 있고, <b class="hl">리쿠</b>를 누르면 다시 물어봐요.</p>
       </div>
       <form class="card ex-form" id="exForm" novalidate>
-        <label class="ex-form-label" for="exMinutes">오늘 운동한 시간 기록하기</label>
+        <label class="ex-form-label" for="exText">기록하기</label>
         <div class="ex-form-row">
-          <input id="exMinutes" name="minutes" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="300" step="1" placeholder="30" aria-label="오늘 운동 시간(분)">
-          <span class="ex-unit">분</span>
+          <input id="exText" name="text" type="text" maxlength="40" placeholder="항목 작성" aria-label="항목 작성" autocomplete="off">
+          <input id="exMinutes" name="minutes" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="300" step="1" placeholder="시간(분)" aria-label="시간(분)">
           <button type="submit" class="btn btn-primary">기록 저장</button>
         </div>
         <p class="form-err" id="exErr" hidden></p>
+        <ul class="ex-log" id="exLog" aria-live="polite" hidden></ul>
       </form>
     </section>
 
     <!-- 공부 (대화) -->
     <section class="panel" data-panel="study" role="tabpanel" aria-labelledby="tab-study" hidden>
+      <!-- 2026-12-28: 상단 '쿠리' 뱃지 + '오늘은 얼마나 똑똑해졌엉?' 줄 제거 -->
       <div class="card study-card">
-        <div class="kuri-row">
-          <span class="kuri-badge" aria-hidden="true">쿠리</span>
-          <p>오늘은 얼마나 똑똑해졌엉?</p>
-        </div>
         <ul class="checklist" id="studyList"></ul>
         <div class="study-progress-row">
           <span class="study-progress" id="studyProgress">0 / 4 완료</span>
-          <button type="button" class="link-btn" id="studyResetBtn">오늘 공부 체크 초기화</button>
+          <button type="button" class="link-btn" id="studyResetBtn">오늘 <span data-tab-name="study">공부</span> 체크 초기화</button>
         </div>
-        <p class="hint"><b class="hl">쿠리 말풍선</b>을 탭하면 리쿠가 바로 오늘 공부를 몇 개 했는지 알려줘요. 항목을 <b class="hl">체크</b>하면 리쿠가 웃어 줘요.</p>
+        <p class="hint"><b class="hl">쿠리 말풍선</b>을 탭하면 리쿠가 바로 오늘 <span data-tab-name="study">공부</span>를 몇 개 했는지 알려줘요. 항목을 <b class="hl">체크</b>하면 리쿠가 웃어 줘요.</p>
       </div>
     </section>
   </main>
@@ -260,6 +307,18 @@
     <div class="dlg-btns">
       <button type="button" class="btn btn-soft" id="dCancel">취소</button>
       <button type="submit" class="btn btn-primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ───────────── 다이얼로그: 탭 이름 수정 확인 (예/아니오) ───────────── -->
+<dialog id="tabEditConfirm" class="dlg" aria-labelledby="tabEditConfirmTitle">
+  <form id="tabEditConfirmForm" method="dialog">
+    <h2 id="tabEditConfirmTitle">수정하시겠습니까?</h2>
+    <p class="dlg-note">나뭇잎 메뉴 4개의 이름을 바꾼 뒤 <b>수정 저장하기</b>를 누르면 여기에만 저장되고, 말풍선과 아래 카드 문구에도 바뀐 이름이 함께 반영돼요.</p>
+    <div class="dlg-btns">
+      <button type="button" class="btn btn-primary" id="tabEditYes">예</button>
+      <button type="button" class="btn btn-soft" id="tabEditNo">아니오</button>
     </div>
   </form>
 </dialog>
@@ -302,6 +361,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=92fa6e2d"></script>
+<script src="app.js?v=7c4e2a91"></script>
 </body>
 </html>

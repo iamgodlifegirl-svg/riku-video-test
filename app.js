@@ -38,7 +38,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = '92fa6e2d';
+const ASSET_VER = '7c4e2a91';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -66,6 +66,10 @@ function stripEditParam() {
 }
 
 const TABS = ['main', 'home', 'exercise', 'study'];
+/* 나뭇잎 4개 탭 이름 기본값 (2026-12-28) — 연필 버튼으로 바꾼 이름은 state.tabLabels 에 저장되고,
+   말풍선·카드 문구에도 tabLabel(tab) 으로 그대로 불려 나온다 */
+const TAB_DEFAULT_LABELS = { main: '메인', home: '홈', exercise: '운동', study: '공부' };
+const TAB_LABEL_MAX = 8;
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 /* 브리핑 메뉴 버튼 제목 기본값 — 연필 버튼으로 편집한 값은 state.menuLabels에 저장된다 */
 const MENU_DEFAULT_LABELS = ['오늘의 일정', '오늘의 할 일', '이번 주 일정'];
@@ -127,7 +131,7 @@ const OUTFIT_CHAR_BASE = { default: 'basic', mint: 'mint', gakuran: 'gakuran' };
 /* 메인 홈 옷 반영은 v3 합성 구조 복원이 필요해 보류 — 현재 state.outfit은 드레스룸 미리보기(정지 이미지 front-still.png)에만 반영된다.
    (메인 화면은 배경·캐릭터가 합성된 960×540 clean 클립을 그대로 재생하므로 옷별 홈 클립이 없다) */
 
-const DEFAULT_SETTINGS = { overlays: true };
+const DEFAULT_SETTINGS = { overlays: true, panelsCollapsed: false };
 
 /* 장면별 핫스팟 (투명 탭 영역) */
 const SCENE_HOTSPOTS = {
@@ -200,6 +204,8 @@ function buildSeedState() {
     outfit: 'default',
     /* 브리핑 메뉴 버튼 제목 (연필로 편집, 기본값은 지금 문구) */
     menuLabels: MENU_DEFAULT_LABELS.slice(),
+    /* 나뭇잎 4개 탭 이름 (연필 버튼으로 편집) */
+    tabLabels: { ...TAB_DEFAULT_LABELS },
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -222,7 +228,28 @@ function loadState() {
       const v = typeof ml[i] === 'string' ? ml[i].replace(/\s+/g, ' ').trim().slice(0, 24) : '';
       return v || d;
     });
-    st.settings.overlays = st.settings.overlays !== false;
+    // 탭 이름: 4개 탭 모두 빈 문자열이면 기본값으로 채움
+    const tl = (s && s.tabLabels && typeof s.tabLabels === 'object') ? s.tabLabels : {};
+    st.tabLabels = {};
+    TABS.forEach((k) => {
+      const v = typeof tl[k] === 'string' ? tl[k].replace(/\s+/g, ' ').trim().slice(0, TAB_LABEL_MAX) : '';
+      st.tabLabels[k] = v || TAB_DEFAULT_LABELS[k];
+    });
+    // 운동 기록: 날짜별 { done, records: [{ id, text, minutes }] }
+    Object.keys(st.exercise).forEach((k) => {
+      const rec = st.exercise[k];
+      if (!rec || typeof rec !== 'object') { delete st.exercise[k]; return; }
+      if (!Array.isArray(rec.records)) rec.records = [];
+      rec.records = rec.records.filter((r) => r && typeof r === 'object').map((r) => ({
+        id: r.id || uid(),
+        text: String(r.text == null ? '' : r.text).replace(/\s+/g, ' ').trim().slice(0, 40),
+        minutes: Math.max(1, Math.min(300, Math.round(Number(r.minutes) || 0))) || 1,
+      }));
+      rec.done = !!rec.done;
+    });
+    // 2026-12-28: 상단 '영상만' 버튼을 없앴으므로 오버레이 숨김 상태는 항상 끈다 (예전 저장값 호환)
+    st.settings.overlays = true;
+    st.settings.panelsCollapsed = st.settings.panelsCollapsed === true;
     // 이전 저장분 호환: 할 일에 날짜가 없으면 오늘로
     st.todos.forEach((t) => { if (!t.date) t.date = todayKey(); });
     return st;
@@ -269,6 +296,10 @@ const ui = {
   irisBusy: false,
   menuEditing: false,          // 브리핑 메뉴 글자 편집 중(연필 버튼으로 시작/완료)
   menuLabelsBackup: null,
+  tabEditing: false,           // 나뭇잎 탭 이름 편집 중(확인창 예 → 저장하기)
+  tabLabelsBackup: null,
+  exEditingId: null,           // 기록하기 목록에서 수정 중인 항목 id
+  panelsCollapsed: !!state.settings.panelsCollapsed,   // 하단 영역 접힘(위츄 버튼으로 토글, localStorage 저장)
   celebrating: false,
   open: { todayEvents: true, todos: false, weekEvents: false },
 };
@@ -335,7 +366,16 @@ const burstLayer = $('#burstLayer');
 const tapPlay = $('#tapPlay');
 const openingEl = $('#opening');
 const openingHint = $('#openingHint');
-const overlayToggle = $('#overlayToggle');
+/* 2026-12-28: 상단 '영상만' 버튼(overlayToggle) 제거 — 오버레이는 항상 표시 */
+const topActionsEl = $('.top-actions');
+const tabsNav = $('#tabsNav');
+const tabEditBtn = $('#tabEdit');
+const tabEditFields = $('#tabEditFields');
+const tabEditConfirm = $('#tabEditConfirm');
+const tabEditYes = $('#tabEditYes');
+const tabEditNo = $('#tabEditNo');
+const panelsEl = $('#panels');
+const panelsToggle = $('#panelsToggle');
 const accHost = $('[data-acc-host="main"]');
 const wardrobeCard = $('#wardrobeCard');
 const wdNow = $('#wdNow');
@@ -350,8 +390,10 @@ const studyResetBtn = $('#studyResetBtn');
 const exStatus = $('#exStatus');
 const exChk = $('#exChk');
 const exForm = $('#exForm');
+const exText = $('#exText');
 const exMinutes = $('#exMinutes');
 const exErr = $('#exErr');
+const exLog = $('#exLog');
 const toastEl = $('#toast');
 
 const ddayDialog = $('#ddayDialog');
@@ -385,6 +427,20 @@ function remainingTodos() { return state.todos.filter((t) => !t.done).length; }
 function todosOn(dateKey) { return state.todos.filter((t) => (t.date || dateKey) === dateKey); }
 function allStudyDone() { return state.study.length > 0 && state.study.every((s) => s.done); }
 function exerciseRecord(key = todayKey()) { return state.exercise[key] || null; }
+function exerciseRecords(key = todayKey()) {
+  const rec = state.exercise[key];
+  return rec && Array.isArray(rec.records) ? rec.records : [];
+}
+function ensureExerciseRec(key = todayKey()) {
+  let rec = state.exercise[key];
+  if (!rec || typeof rec !== 'object') { rec = { done: false, records: [] }; state.exercise[key] = rec; }
+  if (!Array.isArray(rec.records)) rec.records = [];
+  return rec;
+}
+/* 나뭇잎 탭 이름 — state.tabLabels 에 저장된 값, 없으면 기본값 */
+function tabLabel(tab) {
+  return (state.tabLabels && state.tabLabels[tab]) || TAB_DEFAULT_LABELS[tab] || tab;
+}
 function inThisWeek(dateKey) {
   if (!dateKey) return false;
   const d = keyToDate(dateKey);
@@ -708,7 +764,7 @@ function getWardrobeLines() {
 }
 function getExerciseQuestionLines() {
   return [
-    { name: 'リク', text: '오늘 운동 끝나셨나요?' },
+    { name: 'リク', text: () => `오늘 ${tabLabel('exercise')} 끝나셨나요?` },
   ];
 }
 function getKuriLines() {
@@ -717,11 +773,20 @@ function getKuriLines() {
   ];
 }
 function getRikuStudyLines() {
-  const total = state.study.length;
-  const done = state.study.filter((s) => s.done).length;
+  const studyStats = () => {
+    const total = state.study.length;
+    const done = state.study.filter((s) => s.done).length;
+    return { total, done };
+  };
   return [
-    { name: 'リク', text: total ? `오늘 공부 ${total}개 중 ${done}개 했어!` : '오늘 공부 항목이 아직 없어!' },
-    { name: 'リク', text: (total && done === total) ? '전부 끝냈어! 정말 대단해! 🎉' : '아래 체크리스트에서 남은 걸 확인해 보자!' },
+    { name: 'リク', text: () => {
+      const { total, done } = studyStats();
+      return total ? `오늘 ${tabLabel('study')} ${total}개 중 ${done}개 했어!` : `오늘 ${tabLabel('study')} 항목이 아직 없어!`;
+    } },
+    { name: 'リク', text: () => {
+      const { total, done } = studyStats();
+      return (total && done === total) ? '전부 끝냈어! 정말 대단해! 🎉' : '아래 체크리스트에서 남은 걸 확인해 보자!';
+    } },
   ];
 }
 
@@ -1145,13 +1210,162 @@ function sceneKey() {
   return `study-${ui.studyPhase}`;
 }
 
-function renderOverlayToggle() {
-  const raw = !state.settings.overlays;
-  overlayToggle.classList.toggle('is-on', raw);
-  overlayToggle.setAttribute('aria-pressed', String(raw));
-  overlayToggle.textContent = state.settings.overlays ? '영상만' : '오버레이';
+/* 2026-12-28: 상단 '영상만' 버튼 제거로 renderOverlayToggle 없음 — 오버레이 토글은 항상 켜짐(state.settings.overlays = true) */
+
+/* ───────── 나뭇잎 탭 이름 렌더링 + 연필 편집 (2026-12-28) ─────────
+   · 탭 이름은 state.tabLabels 에 저장(localStorage)되고 새로고침 뒤에도 유지된다.
+   · 탭 버튼 글자·aria-label 과 [data-tab-name] 이 붙은 카드 문구가 함께 바뀐다.
+   · 말풍선·토스트 등 JS 문구는 tabLabel(tab) 을 불러 쓴다. */
+function fitTabTitle(el) {
+  el.style.fontSize = '';
+  const tab = el.closest('.tab');
+  if (!tab || !tab.clientWidth) return;
+  const avail = tab.clientWidth - 8;
+  let fs = parseFloat(getComputedStyle(el).fontSize) || 13.5;
+  let guard = 0;
+  while (el.getBoundingClientRect().width > avail && fs > 8 && guard++ < 24) {
+    fs -= 0.5;
+    el.style.fontSize = `${fs}px`;
+  }
+}
+function renderTabLabels() {
+  $$('.tab').forEach((b) => {
+    const label = tabLabel(b.dataset.tab);
+    const title = b.querySelector('.tab-title');
+    if (title) { title.textContent = label; fitTabTitle(title); }
+    b.setAttribute('aria-label', label);
+  });
+  $$('[data-tab-name]').forEach((el) => { el.textContent = tabLabel(el.dataset.tabName); });
+  const homeSwitch = $('#homeSceneSwitch');
+  if (homeSwitch) homeSwitch.setAttribute('aria-label', `${tabLabel('home')} 장면 바로가기`);
+  const exHot = HOT_EL['riku-ex'];
+  if (exHot) exHot.setAttribute('aria-label', `리쿠 — ${tabLabel('exercise')} 질문`);
+  if (exChk) exChk.setAttribute('aria-label', `오늘 ${tabLabel('exercise')} 완료`);
 }
 
+function tabInputEls() { return tabEditFields ? $$('.tab-name-input', tabEditFields) : []; }
+function setTabEditUI(on) {
+  if (tabsNav) tabsNav.classList.toggle('is-editing', on);
+  if (!tabEditBtn) return;
+  tabEditBtn.classList.toggle('is-save', on);
+  tabEditBtn.setAttribute('aria-label', on ? '수정 저장하기' : '탭 이름 수정');
+  tabEditBtn.title = on ? '수정 저장하기' : '탭 이름 수정';
+  const pencil = tabEditBtn.querySelector('.ico-pencil');
+  const saveLbl = tabEditBtn.querySelector('.tab-edit-save');
+  if (pencil) pencil.hidden = on;
+  if (saveLbl) saveLbl.hidden = !on;
+  if (tabEditFields) tabEditFields.hidden = !on;
+}
+function startTabEdit() {
+  if (ui.tabEditing) return;
+  ui.tabEditing = true;
+  ui.tabLabelsBackup = { ...state.tabLabels };
+  tabInputEls().forEach((inp) => { inp.value = tabLabel(inp.dataset.tabInput); });
+  setTabEditUI(true);
+  setTimeout(() => {
+    try { const f = tabInputEls()[0]; if (f) { f.focus(); f.select(); } } catch (err) { /* noop */ }
+  }, 60);
+}
+function endTabEditUI() {
+  ui.tabEditing = false;
+  ui.tabLabelsBackup = null;
+  setTabEditUI(false);
+}
+function cancelTabEdit() {
+  if (!ui.tabEditing) return;
+  endTabEditUI();
+  renderTabLabels();
+}
+/* 현재 말풍선이 탭 이름을 부르는 줄(함수 text)이면 저장 직후 바로 바꿔 보여 준다 */
+function refreshBubbleText() {
+  if (bubbleEl.hidden || !bub.lines.length) return;
+  const line = bub.lines[bub.idx];
+  if (!line || typeof line.text !== 'function') return;
+  const txt = String(line.text());
+  if (txt === bub.full) return;
+  clearTimeout(bub.timer);
+  bub.typing = false;
+  bub.full = txt;
+  fitBubble();
+  bubbleInner.textContent = bub.full;
+  bubbleEl.classList.add('has-next');
+}
+function commitTabEdit() {
+  if (!ui.tabEditing) return;
+  const backup = ui.tabLabelsBackup || { ...state.tabLabels };
+  const next = {};
+  tabInputEls().forEach((inp) => {
+    const k = inp.dataset.tabInput;
+    const v = String(inp.value || '').replace(/\s+/g, ' ').trim().slice(0, TAB_LABEL_MAX);
+    next[k] = v || backup[k] || TAB_DEFAULT_LABELS[k];
+  });
+  TABS.forEach((k) => { if (!next[k]) next[k] = backup[k] || TAB_DEFAULT_LABELS[k]; });
+  state.tabLabels = next;
+  endTabEditUI();
+  saveState();
+  renderTabLabels();
+  renderExercise();
+  renderStudy();
+  refreshBubbleText();
+  showToast('탭 이름을 저장했어요');
+}
+if (tabEditBtn) {
+  tabEditBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (ui.tabEditing) { commitTabEdit(); return; }
+    openDialog(tabEditConfirm);
+  });
+}
+if (tabEditNo) tabEditNo.addEventListener('click', () => closeDialog(tabEditConfirm));
+if (tabEditYes) {
+  tabEditYes.addEventListener('click', () => {
+    closeDialog(tabEditConfirm);
+    startTabEdit();
+  });
+}
+if (tabEditConfirm) {
+  tabEditConfirm.addEventListener('click', (e) => { if (e.target === tabEditConfirm) closeDialog(tabEditConfirm); });
+}
+if (tabEditFields) {
+  tabEditFields.addEventListener('keydown', (e) => {
+    if (!ui.tabEditing) return;
+    if (e.key === 'Enter') { e.preventDefault(); commitTabEdit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); cancelTabEdit(); }
+  });
+}
+
+/* ───────── 하단 영역 접기/펼치기 (위츄 날개+별+날개 버튼) ───────── */
+function applyPanelsCollapsed(opts = {}) {
+  const collapsed = !!ui.panelsCollapsed;
+  if (panelsEl) panelsEl.hidden = collapsed;
+  if (panelsToggle) {
+    panelsToggle.classList.toggle('is-collapsed', collapsed);
+    panelsToggle.setAttribute('aria-expanded', String(!collapsed));
+    panelsToggle.setAttribute('aria-label', collapsed ? '하단 영역 펼치기' : '하단 영역 접기');
+    panelsToggle.title = collapsed ? '하단 영역 펼치기' : '하단 영역 접기';
+    if (opts.wiggle) {
+      panelsToggle.classList.remove('is-wiggle');
+      void panelsToggle.offsetWidth;
+      panelsToggle.classList.add('is-wiggle');
+      setTimeout(() => panelsToggle.classList.remove('is-wiggle'), 360);
+    }
+  }
+  if (panelsEl && !collapsed && opts.wiggle) {
+    panelsEl.classList.remove('is-unfold');
+    void panelsEl.offsetWidth;
+    panelsEl.classList.add('is-unfold');
+    setTimeout(() => panelsEl.classList.remove('is-unfold'), 300);
+  }
+}
+if (panelsToggle) {
+  panelsToggle.addEventListener('click', () => {
+    ui.panelsCollapsed = !ui.panelsCollapsed;
+    state.settings.panelsCollapsed = ui.panelsCollapsed;
+    saveState();
+    applyPanelsCollapsed({ wiggle: true });
+  });
+}
 function renderSceneButtons() {
   $$('[data-home-go]').forEach((btn) => {
     const go = btn.dataset.homeGo;
@@ -1196,7 +1410,6 @@ function applyOverlays() {
   renderMailBadge();
   renderWardrobe();
   renderSceneButtons();
-  renderOverlayToggle();
 }
 
 /* 우체통 위 파란 메일 아이콘 + 남은 할 일 개수 배지 (개수가 바꿜 때마다 즉시 반영) */
@@ -1258,6 +1471,7 @@ function runWithIris(fn) {
 function setTab(tab) {
   if (!TABS.includes(tab)) return;
   if (ui.irisBusy) return;
+  if (ui.tabEditing) return;      // 탭 이름 편집 중에는 탭이 바뀌지 않는다 (수정 저장하기 / Esc 로 먼저 끝낸다)
   const applyTab = () => {
     if (board.open) closeBoard({ silent: true });
     ui.celebrating = false;
@@ -1592,6 +1806,8 @@ function syncEditorUI() {
     if (!editorOn) setMenuEditUI(false);
   }
   if (editorOffBtn) editorOffBtn.hidden = !editorOn;
+  // 상단 오른쪽 버튼 줄은 이제 '편집자 모드 해제' 하나뿐 — 편집자 모드가 아니면 줄 자체를 숨겨 빈칸을 남기지 않는다
+  if (topActionsEl) topActionsEl.hidden = !editorOn;
   if (!editorOn) stripEditParam();    // ?edit=0 이나 해제 뒤에는 일반 링크로 정리
 }
 function setEditorMode(on) {
@@ -1795,13 +2011,14 @@ function closeDressroom() {
 /* ───────── 운동 탭 ───────── */
 
 function enterExerciseTab() {
+  renderExercise();
   const rec = exerciseRecord();
   if (rec && rec.done) {
     ui.exPhase = 'loop';
     applyOverlays();
     // 2026-12-21 도아 님 지시: 오늘 운동 완료가 체크된 동안에는 박수 리액션을 계속 반복한다(운동 영상 12 대신)
     player.play(['r-exercise'], { loop: true });
-    showBubble([{ name: 'リク', text: '오늘 운동 완료! 정말 멋져!' }]);
+    showBubble([{ name: 'リク', text: () => `오늘 ${tabLabel('exercise')} 완료! 정말 멋져!` }]);
     return;
   }
   askExercise();
@@ -1833,7 +2050,7 @@ function resumeExerciseLoop() {
 
 function exerciseDone(minutes) {
   const key = todayKey();
-  const rec = state.exercise[key] || { minutes: null, done: false };
+  const rec = ensureExerciseRec(key);
   rec.done = true;
   if (minutes) rec.minutes = minutes;
   state.exercise[key] = rec;
@@ -1843,42 +2060,88 @@ function exerciseDone(minutes) {
   // 2026-12-21 도아 님 지시: 운동 완료를 체크하면 체크 해제 전까지 박수 리액션을 계속 반복한다
   player.play(['r-exercise'], { loop: true });
   burst('flower');
-  showBubble([{ name: 'リク', text: minutes ? `오늘 운동 ${minutes}분 완료! 정말 멋져요!` : '와! 오늘 운동 완료! 정말 멋져요!' }], { burstPop: true });
+  const exName = tabLabel('exercise');
+  showBubble([{ name: 'リク', text: () => (minutes ? `오늘 ${tabLabel('exercise')} ${minutes}분 완료! 정말 멋져요!` : `와! 오늘 ${tabLabel('exercise')} 완료! 정말 멋져요!`) }], { burstPop: true });
   applyOverlays();   // 말풍선 속 “예!” 버튼 숨김
-  showToast(minutes ? '오늘 운동 기록을 저장했어요' : '오늘 운동 완료로 기록했어요');
+  showToast(minutes ? '오늘 기록을 저장했어요' : `오늘 ${exName} 완료로 기록했어요`);
 }
 
+/* 2026-12-28 도아 님 개편: 오른쪽 위 상태 문구는 '전체완료' 하나로 고정(체크 상태 토글과 연동),
+   아래 '기록하기' 카드에 항목 + 시간(분) 기록을 쌓고 각 항목을 수정·삭제한다. */
 function renderExercise() {
   const rec = exerciseRecord();
   const done = !!(rec && rec.done);
   if (exChk) {
     exChk.classList.toggle('on', done);
     exChk.setAttribute('aria-checked', String(done));
+    exChk.setAttribute('aria-label', `오늘 ${tabLabel('exercise')} 완료`);
     exChk.textContent = done ? '✓' : '';
   }
-  if (done) {
-    exStatus.textContent = rec.minutes
-      ? `오늘 기록: ${rec.minutes}분 운동 완료! ✅`
-      : '오늘 기록: 운동 완료! ✅ (운동 시간도 적어 두면 좋아요)';
-    exStatus.classList.add('is-done');
-    if (rec.minutes && !exMinutes.value) exMinutes.value = rec.minutes;
-  } else {
-    exStatus.textContent = '아직 오늘 운동 기록이 없어요.';
-    exStatus.classList.remove('is-done');
+  if (exStatus) {
+    exStatus.textContent = '전체완료';
+    exStatus.classList.toggle('is-done', done);
+    exStatus.setAttribute('aria-pressed', String(done));
   }
+  renderExerciseLog();
 }
 
-/* 체크박스로 오늘 운동 완료를 켜고 끄기 — 켜면 완료 기록과 박수 반복, 끄면 기록 취소 후 운동 영상(12)으로 바로 복귀 */
+/* 기록하기 목록 — 오늘 저장된 항목을 그리고, 수정 중인 항목은 그 자리에서 입력칸으로 바꾼다 */
+function renderExerciseLog() {
+  if (!exLog) return;
+  const items = exerciseRecords();
+  if (!items.length) {
+    exLog.innerHTML = '';
+    exLog.hidden = true;
+    return;
+  }
+  exLog.hidden = false;
+  exLog.innerHTML = items.map((it) => {
+    if (ui.exEditingId === it.id) {
+      return `
+      <li class="ex-log-item is-editing" data-ex-id="${esc(it.id)}">
+        <div class="ex-log-edit-row">
+          <input type="text" class="ex-edit-text" maxlength="40" value="${esc(it.text)}" placeholder="항목 작성" aria-label="수정할 항목" autocomplete="off">
+          <input type="number" class="ex-edit-min" inputmode="numeric" pattern="[0-9]*" min="1" max="300" step="1" value="${esc(it.minutes)}" placeholder="시간(분)" aria-label="수정할 시간(분)">
+        </div>
+        <div class="ex-log-btns">
+          <button type="button" class="ex-mini-btn is-save" data-ex-action="save-edit" data-id="${esc(it.id)}">저장</button>
+          <button type="button" class="ex-mini-btn" data-ex-action="cancel-edit" data-id="${esc(it.id)}">취소</button>
+        </div>
+        <p class="form-err" data-ex-err hidden></p>
+      </li>`;
+    }
+    return `
+    <li class="ex-log-item" data-ex-id="${esc(it.id)}">
+      <span class="ex-log-text">${esc(it.text)}</span>
+      <span class="ex-log-min">${esc(it.minutes)}분</span>
+      <span class="ex-log-btns">
+        <button type="button" class="ex-mini-btn" data-ex-action="edit" data-id="${esc(it.id)}" aria-label="${esc(it.text)} 수정">수정</button>
+        <button type="button" class="ex-mini-btn is-del" data-ex-action="delete" data-id="${esc(it.id)}" aria-label="${esc(it.text)} 삭제">삭제</button>
+      </span>
+    </li>`;
+  }).join('');
+}
+
+function parseExerciseInput(textRaw, minutesRaw) {
+  const text = String(textRaw == null ? '' : textRaw).replace(/\s+/g, ' ').trim().slice(0, 40);
+  const raw = String(minutesRaw == null ? '' : minutesRaw).trim();
+  const n = Number(raw);
+  if (!text) return { error: '항목을 적어 주세요.' };
+  if (!raw || !Number.isFinite(n) || n < 1 || n > 300) return { error: '1~300 사이 숫자로 시간(분)을 적어 주세요.' };
+  return { text, minutes: Math.round(n) };
+}
+
+/* 전체완료 체크(나뭇잎 체크박스 · '전체완료' 글자) — 켜면 완료 기록과 박수 반복, 끄면 완료만 취소하고 기록은 남긴다 */
 function toggleExerciseDone() {
   const key = todayKey();
-  const rec = state.exercise[key];
-  if (rec && rec.done) {
-    delete state.exercise[key];
+  const rec = ensureExerciseRec(key);
+  if (rec.done) {
+    rec.done = false;
     saveState();
     renderExercise();
     if (ui.tab === 'exercise') {
       resumeExerciseLoop();
-      showToast('오늘 운동 완료를 취소했어요');
+      showToast(`오늘 ${tabLabel('exercise')} 완료를 취소했어요`);
     }
     return;
   }
@@ -1906,7 +2169,7 @@ function talkRiku() {
 
 function renderStudy() {
   if (!state.study.length) {
-    studyList.innerHTML = '<li class="empty">공부 항목이 없어요.</li>';
+    studyList.innerHTML = `<li class="empty">${esc(tabLabel('study'))} 항목이 없어요.</li>`;
   } else {
     studyList.innerHTML = state.study.map((s) => `
     <li class="study-item ${s.done ? 'done' : ''}">
@@ -1932,7 +2195,7 @@ function toggleStudy(id) {
     player.play(['r-smile', base], { loop: true });
     if (allStudyDone()) {
       burst('applause');
-      showBubble([{ name: 'リク', text: '오늘 공부 전부 끝냈어! 정말 대단해! 🎉' }], { burstPop: true });
+      showBubble([{ name: 'リク', text: () => `오늘 ${tabLabel('study')} 전부 끝냈어! 정말 대단해! 🎉` }], { burstPop: true });
     }
   } else {
     ui.studyPhase = 'kuri';
@@ -2827,22 +3090,77 @@ boardBack.addEventListener('click', () => closeBoard());
 boardAll.addEventListener('click', toggleAllBoard);
 boardAdd.addEventListener('click', () => openItemDialog({ mode: 'add', kind: 'todo' }));
 
-/* 운동: 말풍선 안 "예!" 버튼 + 시간 폼 + 기록 카드 오른쪽 완료 체크박스 */
+/* 운동: 말풍선 안 "예!" 버튼 + 전체완료 토글(나뭇잎 체크 · '전체완료' 글자) + 기록하기(항목 + 시간(분) 저장·수정·삭제) */
 exYesBtn.addEventListener('click', () => exerciseDone(null));
 exChk.addEventListener('click', toggleExerciseDone);
+if (exStatus) exStatus.addEventListener('click', toggleExerciseDone);
 exForm.addEventListener('submit', (e) => {
   e.preventDefault();
   exErr.hidden = true;
-  const raw = exMinutes.value.trim();
-  const n = Number(raw);
-  if (!raw || !Number.isFinite(n) || n < 1 || n > 300) {
-    exErr.textContent = '1~300 사이 숫자로 오늘 운동 시간을 적어 주세요.';
+  const v = parseExerciseInput(exText.value, exMinutes.value);
+  if (v.error) {
+    exErr.textContent = v.error;
     exErr.hidden = false;
-    exMinutes.focus();
+    (String(exText.value).trim() ? exMinutes : exText).focus();
     return;
   }
+  const rec = ensureExerciseRec();
+  rec.records.push({ id: uid(), text: v.text, minutes: v.minutes });
+  saveState();
+  exText.value = '';
+  exMinutes.value = '';
+  ui.exEditingId = null;
+  exText.blur();
   exMinutes.blur();
-  exerciseDone(Math.round(n));
+  renderExercise();
+  showToast('기록을 저장했어요');
+});
+
+/* 기록하기 목록: 수정 → 그 자리에서 입력칸(저장/취소), 삭제 → 확인 뒤 삭제 */
+exLog.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-ex-action]');
+  if (!btn) return;
+  const act = btn.dataset.exAction;
+  const id = btn.dataset.id;
+  const rec = ensureExerciseRec();
+  const idx = rec.records.findIndex((r) => r.id === id);
+  if (idx < 0) return;
+  if (act === 'edit') {
+    ui.exEditingId = id;
+    renderExerciseLog();
+    const inp = exLog.querySelector('.ex-log-item.is-editing .ex-edit-text');
+    if (inp) { try { inp.focus(); inp.select(); } catch (err) { /* noop */ } }
+    return;
+  }
+  if (act === 'cancel-edit') { ui.exEditingId = null; renderExerciseLog(); return; }
+  if (act === 'delete') {
+    const it = rec.records[idx];
+    if (!window.confirm(`"${it.text}" 기록을 삭제할까요?`)) return;
+    rec.records.splice(idx, 1);
+    if (ui.exEditingId === id) ui.exEditingId = null;
+    saveState();
+    renderExercise();
+    showToast('기록을 삭제했어요');
+    return;
+  }
+  if (act === 'save-edit') {
+    const li = btn.closest('.ex-log-item');
+    const tIn = li.querySelector('.ex-edit-text');
+    const mIn = li.querySelector('.ex-edit-min');
+    const errEl = li.querySelector('[data-ex-err]');
+    const v = parseExerciseInput(tIn.value, mIn.value);
+    if (v.error) {
+      if (errEl) { errEl.textContent = v.error; errEl.hidden = false; }
+      (String(tIn.value).trim() ? mIn : tIn).focus();
+      return;
+    }
+    rec.records[idx].text = v.text;
+    rec.records[idx].minutes = v.minutes;
+    ui.exEditingId = null;
+    saveState();
+    renderExercise();
+    showToast('기록을 수정했어요');
+  }
 });
 
 /* 공부: 초기화 */
@@ -2851,7 +3169,7 @@ studyResetBtn.addEventListener('click', () => {
   saveState();
   renderStudy();
   if (ui.tab === 'study') talkKuri();
-  showToast('오늘 공부 체크를 초기화했어요');
+  showToast(`오늘 ${tabLabel('study')} 체크를 초기화했어요`);
 });
 
 /* 메인: 버튼들 */
@@ -2943,15 +3261,7 @@ if (interiorTap) {
 
 /* v3 레이어 합성 비활성화 — 원본 클린 클립을 그대로 재생한다 (집 안 이동·v3 장면은 원본과 달라 사용 안 함) */
 
-/* 상단: 오버레이 토글 */
-overlayToggle.addEventListener('click', () => {
-  state.settings.overlays = !state.settings.overlays;
-  saveState();
-  applyOverlays();
-  // 영상만 보기 → 오버레이 로 돌아오면 아침 방송 자동 넘김·영상 싱크를 다시 붙인다
-  if (state.settings.overlays && !broadcastSync.active && ui.tab === 'main' && ui.mainPhase === 'broadcast' && bub.lines.length) startBroadcastSync();
-  showToast(state.settings.overlays ? '오버레이를 표시해요' : '영상만 보기 (오버레이 숨김)');
-});
+/* 상단 '영상만' 버튼은 2026-12-28 제거 — 오버레이 숨김 토글 없음 */
 
 /* ─────────────────────────── 데모 초기화 ─────────────────────────── */
 
@@ -2971,14 +3281,21 @@ $('#resetDemo').addEventListener('click', () => {
   ui.drOverride = null;
   ui.celebrating = false;
   ui.open = { todayEvents: true, todos: false, weekEvents: false };
+  ui.exEditingId = null;
+  ui.panelsCollapsed = false;
+  if (ui.tabEditing) cancelTabEdit();
   if (board.open) closeBoard({ silent: true });
+  exText.value = '';
   exMinutes.value = '';
+  exErr.hidden = true;
   lastDayKey = todayKey();
   renderDday();
   renderClock();
   renderAccordions();
   renderStudy();
   renderExercise();
+  renderTabLabels();
+  applyPanelsCollapsed();
   applyOverlays();
   setTab('main');
   showToast('데모 데이터를 처음으로 되돌렸어요');
@@ -3002,8 +3319,8 @@ function updateStageScale() {
   if (bub.full && !bub.typing) fitBubble();
 }
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updateStageScale).observe(stage);
-window.addEventListener('resize', () => { updateStageScale(); renderMenuLabels(); });
-window.addEventListener('orientationchange', () => setTimeout(() => { updateStageScale(); renderMenuLabels(); }, 250));
+window.addEventListener('resize', () => { updateStageScale(); renderMenuLabels(); renderTabLabels(); });
+window.addEventListener('orientationchange', () => setTimeout(() => { updateStageScale(); renderMenuLabels(); renderTabLabels(); }, 250));
 
 /* ─────────────────────────── 대기 중 리액션 (홈=wave, 메인=music-note) ─────────────────────────── */
 
@@ -3237,6 +3554,8 @@ function init() {
   renderAccordions();
   renderStudy();
   renderExercise();
+  renderTabLabels();
+  applyPanelsCollapsed();
   applyOverlays();
   loadOutfitSceneManifest();      // 옷별 장면 영상 세트 목록(media/scene-outfits.json) 읽기 — mint 12종 세트 반영
 
