@@ -41,7 +41,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = 'e6a1c4f9';
+const ASSET_VER = 'b4e7d2a9';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -414,6 +414,18 @@ const exMinutes = $('#exMinutes');
 const exErr = $('#exErr');
 const exLog = $('#exLog');
 const toastEl = $('#toast');
+/* 사운드 버튼(왼쪽 위) · 음량 조절 탭 — 2026-12-28 */
+const soundCtl = $('#soundCtl');
+const soundBtn = $('#soundBtn');
+const soundPop = $('#soundPop');
+const soundTrack = $('#soundTrack');
+const soundTracks = $('#soundTracks');
+const bgmVol = $('#bgmVol');
+const bgmVolVal = $('#bgmVolVal');
+const muteBtn = $('#muteBtn');
+const muteIco = $('#muteIco');
+const sfxBtn = $('#sfxBtn');
+const sfxIco = $('#sfxIco');
 
 const ddayDialog = $('#ddayDialog');
 const ddayForm = $('#ddayForm');
@@ -439,6 +451,401 @@ const itemCancel = $('#itemCancel');
 
 const HOT_EL = {};
 $$('.hotspot').forEach((el) => { HOT_EL[el.dataset.hot] = el; });
+
+/* ─────────────────────────── 사운드 (BGM · 효과음) ───────────────────────────
+ * · 2026-12-28 도아 님 지시: NCT WISH STEADY BGM + 효과음 입히기, BGM 음량 조절·음소거.
+ * · iPhone Safari 는 <audio>.volume 이 읽기 전용이라 JS 로 바꿔도 음량이 줄지 않는다.
+ *   그래서 BGM·효과음 모두 Web Audio API 의 GainNode 로 음량을 조절한다.
+ *     BGM: <audio loop> → MediaElementAudioSourceNode → bgmGain → master → destination
+ *     효과음: fetch + decodeAudioData 로 미리 받아 둔 AudioBuffer → AudioBufferSourceNode → sfxGain → master
+ * · 오디오는 첫 사용자 터치(오프닝 건너뛰기·화면 탭·나뭇잎 탭 등)에서 unlock(ctx.resume + BGM play)한다.
+ *   오프닝 영상이 끝나기 전에는 BGM 을 시작하지 않는다.
+ * · 설정(음량 0~100 · 음소거 · 효과음 · 트랙)은 localStorage(AUDIO_KEY) 에 저장한다. */
+
+const AUDIO_KEY = 'riku-audio/v1';
+/* BGM 트랙 목록 — 곡이 늘면 여기에 추가한다(표시 이름은 title). */
+const BGM_TRACKS = [
+  { id: 'steady', title: 'NCT WISH STEADY', file: 'media/audio/bgm/nct-wish-steady.m4a' },
+  /* 예: { id: 'ode-to-love', title: 'NCT WISH Ode to Love', file: 'media/audio/bgm/nct-wish-ode-to-love.m4a' } */
+];
+const DEFAULT_BGM_ID = 'steady';
+const BGM_DEFAULT_VOLUME = 30;   // 0~100 — 기본 30%. 영상·효과음을 덮지 않는 은은한 볼륨
+const SFX_MASTER = 0.9;
+/* 효과음 정의 — src: 웹용 자산(media/audio/sfx, 원본은 work/riku-sound 보존) · gain: 재생 볼륨 */
+const SFX_DEFS = {
+  btn:      { src: 'media/audio/sfx/btn.wav',      gain: 0.42 },   // btn_clean.wav — 나뭇잎 탭·일반 버튼·별 토글·브리핑 메뉴
+  ding:     { src: 'media/audio/sfx/ding.wav',     gain: 0.80 },   // ding_clean_v2.wav — 할 일·운동·공부 체크 완료
+  talk:     { src: 'media/audio/sfx/talk.m4a',     gain: 0.55 },   // talk_voice.wav — 말풍선 대사(문장 구간만 잘라 재생)
+  shabang:  { src: 'media/audio/sfx/shabang.wav',  gain: 0.50 },   // shabang.wav — 드레스룸 옷 갈아입기 완료
+  flower:   { src: 'media/audio/sfx/flower.m4a',   gain: 0.55 },   // flower.wav — 오늘의 할 일·공부 전부 완료 축하
+  sinbaram: { src: 'media/audio/sfx/sinbaram.m4a', gain: 0.55 },   // sinbaram.wav — 운동 완료
+};
+/* talk.m4a(14.4초) 안의 문장 8구간 — 말풍선 한 줄마다 짧은 구간 하나만 재생해 겹치지 않게 */
+const TALK_PHRASES = [
+  { at: 0.55, dur: 0.61 }, { at: 1.89, dur: 2.03 }, { at: 4.97, dur: 0.69 }, { at: 6.50, dur: 1.24 },
+  { at: 8.74, dur: 0.39 }, { at: 9.90, dur: 0.74 }, { at: 11.37, dur: 1.50 }, { at: 13.33, dur: 0.85 },
+];
+const TALK_COOLDOWN_MS = 700;
+const AUDIO_DEFAULTS = { bgmVolume: BGM_DEFAULT_VOLUME, muted: false, sfx: true, bgmTrack: DEFAULT_BGM_ID };
+
+function loadAudioSettings() {
+  const s = Object.assign({}, AUDIO_DEFAULTS);
+  try {
+    const raw = localStorage.getItem(AUDIO_KEY);
+    if (!raw) return s;
+    const o = JSON.parse(raw) || {};
+    const vol = Number(o.bgmVolume);
+    s.bgmVolume = Number.isFinite(vol) ? Math.max(0, Math.min(100, Math.round(vol))) : BGM_DEFAULT_VOLUME;
+    s.muted = o.muted === true;
+    s.sfx = o.sfx !== false;
+    if (BGM_TRACKS.some((t) => t.id === o.bgmTrack)) s.bgmTrack = o.bgmTrack;
+  } catch (err) { /* 저장값을 읽지 못하면 기본값 */ }
+  return s;
+}
+const audioSet = loadAudioSettings();
+function saveAudioSettings() {
+  try { localStorage.setItem(AUDIO_KEY, JSON.stringify(audioSet)); }
+  catch (err) { /* Safari 사생활 보호 모드 등 저장이 막힌 경우: 이번 세션에서만 유지 */ }
+}
+
+const audio = {
+  ctx: null, master: null, bgmGain: null, sfxGain: null,
+  unlocked: false, sfxLoading: false,
+  bufs: {}, lastPlay: {}, lastTalkAt: -1e9, voiceSrc: null, voiceGain: null, voicePhrase: -1,
+  big: null,                                // flower·sinbaram·shabang 같은 긴 리액션은 하나만 (새 리액션이 오면 앞의 것을 페이드아웃)
+  bgmEl: null, bgmNode: null, bgmStarted: false,
+  settings: audioSet,
+};
+window.__rikuAudio = audio;                 // 검증용(헤드리스 테스트에서 GainNode·currentTime 확인)
+
+function assetUrl(path) { return `${path}?v=${ASSET_VER}`; }
+function bgmTrackOf(id) { return BGM_TRACKS.find((t) => t.id === id) || BGM_TRACKS[0]; }
+function bgmSrcOf(id) { const tr = bgmTrackOf(id); return tr ? assetUrl(tr.file) : ''; }
+function bgmGainTarget() { return audioSet.muted ? 0 : Math.max(0, Math.min(100, audioSet.bgmVolume)) / 100; }
+function sfxGainTarget() { return (audioSet.muted || !audioSet.sfx) ? 0 : SFX_MASTER; }
+
+function applyAudioGains() {
+  const ctx = audio.ctx;
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  [['bgmGain', bgmGainTarget()], ['sfxGain', sfxGainTarget()]].forEach(([key, v]) => {
+    const g = audio[key];
+    if (!g) return;
+    try { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, 0.02); }
+    catch (err) { try { g.gain.value = v; } catch (e) { /* noop */ } }
+  });
+}
+
+function loadSfxBuffers() {
+  const ctx = audio.ctx;
+  if (!ctx || audio.sfxLoading) return;
+  audio.sfxLoading = true;
+  Object.keys(SFX_DEFS).forEach((name) => {
+    const def = SFX_DEFS[name];
+    fetch(assetUrl(def.src))
+      .then((r) => { if (!r.ok) throw new Error(`${r.status} ${def.src}`); return r.arrayBuffer(); })
+      .then((ab) => ctx.decodeAudioData(ab))
+      .then((buf) => { audio.bufs[name] = buf; })
+      .catch((err) => { console.warn('[riku-forest] 효과음을 불러오지 못했어요:', name, err); });
+  });
+}
+
+/* AudioContext · GainNode · BGM <audio> 준비 (첫 호출 때 한 번) */
+function ensureAudio() {
+  if (audio.ctx) return audio.ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try {
+    const ctx = new AC();
+    audio.ctx = ctx;
+    audio.master = ctx.createGain();
+    audio.master.gain.value = 1;
+    audio.master.connect(ctx.destination);
+    audio.bgmGain = ctx.createGain();
+    audio.bgmGain.gain.value = bgmGainTarget();
+    audio.bgmGain.connect(audio.master);
+    audio.sfxGain = ctx.createGain();
+    audio.sfxGain.gain.value = sfxGainTarget();
+    audio.sfxGain.connect(audio.master);
+    const el = new Audio();
+    el.preload = 'auto';
+    el.loop = true;
+    el.setAttribute('playsinline', '');
+    el.setAttribute('webkit-playsinline', '');
+    el.src = bgmSrcOf(audioSet.bgmTrack);
+    try {
+      audio.bgmNode = ctx.createMediaElementSource(el);   // iOS Safari: GainNode 로 음량 조절
+      audio.bgmNode.connect(audio.bgmGain);
+    } catch (err) { audio.bgmNode = null; }
+    el.addEventListener('error', () => { console.warn('[riku-forest] BGM 파일을 불러오지 못했어요:', el.src); });
+    audio.bgmEl = el;
+    loadSfxBuffers();
+  } catch (err) {
+    console.warn('[riku-forest] 오디오를 준비하지 못했어요.', err);
+    audio.ctx = null;
+  }
+  return audio.ctx;
+}
+
+/* BGM 시작 — 오프닝 영상 중이거나, 아직 사용자 터치로 unlock 되지 않았으면 기다린다 */
+function startBgmIfReady() {
+  const el = audio.bgmEl;
+  if (!el || !audio.ctx) return;
+  if (openingActive) return;
+  if (audio.ctx.state !== 'running') return;
+  if (!el.paused) { audio.bgmStarted = true; return; }
+  try {
+    const p = el.play();
+    audio.bgmStarted = true;
+    if (p && typeof p.catch === 'function') p.catch(() => { audio.bgmStarted = false; });
+  } catch (err) { audio.bgmStarted = false; }
+}
+
+/* 첫 사용자 터치에서 오디오 잠금 해제(iOS Safari: 터치 처리 안에서 resume·play 해야 재생된다).
+   ctx.resume() 은 비동기라, 실행 상태가 되면(startBgmIfReady) 그때 BGM 을 시작하고,
+   resume 를 기다리는 동안 들어온 첫 효과음(pendingSfx)도 이어서 재생한다. */
+function flushPendingSfx() {
+  if (!pendingSfx.length) return;
+  const now = Date.now();
+  const items = pendingSfx.splice(0, pendingSfx.length).filter((it) => now - it.at < 400);
+  items.forEach((it) => playSfx(it.name, it.opts));
+}
+function resumeAudioContext() {
+  const ctx = audio.ctx;
+  if (!ctx) return;
+  if (ctx.state === 'running') { startBgmIfReady(); flushPendingSfx(); return; }
+  try {
+    const p = ctx.resume();
+    if (p && typeof p.then === 'function') p.then(() => { startBgmIfReady(); flushPendingSfx(); }).catch(() => {});
+    else { startBgmIfReady(); flushPendingSfx(); }
+  } catch (err) { /* noop */ }
+}
+function unlockAudio() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  audio.unlocked = true;
+  resumeAudioContext();
+}
+['pointerdown', 'touchstart', 'keydown', 'click'].forEach((ev) => {
+  window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+});
+
+function canPlaySfx() {
+  return !!(audio.ctx && audio.unlocked && audio.ctx.state === 'running' && !audioSet.muted && audioSet.sfx);
+}
+
+function stopBigSfx(fade = 0.10) {
+  const big = audio.big;
+  audio.big = null;
+  const ctx = audio.ctx;
+  if (!big || !ctx) return;
+  try {
+    const t = ctx.currentTime;
+    big.g.gain.cancelScheduledValues(t);
+    big.g.gain.setValueAtTime(big.g.gain.value, t);
+    big.g.gain.linearRampToValueAtTime(0.0001, t + fade);
+    big.src.stop(t + fade + 0.03);
+  } catch (err) { /* noop */ }
+}
+
+/* 효과음 재생 (말풍선 말소리는 playTalkVoice) */
+const pendingSfx = [];    // 첫 터치 직후 ctx.resume() 을 기다리는 동안 들어온 효과음(예: 그 터치가 누뜬 버튼)
+function playSfx(name, opts = {}) {
+  const def = SFX_DEFS[name];
+  if (!def) return null;
+  const ctx = audio.ctx;
+  if (ctx && audio.unlocked && ctx.state === 'suspended' && !audioSet.muted && audioSet.sfx) {
+    if (pendingSfx.length < 4) pendingSfx.push({ name, opts, at: Date.now() });
+    return null;
+  }
+  if (!canPlaySfx()) return null;
+  const buf = audio.bufs[name];
+  if (!buf) return null;
+  const now = ctx.currentTime;
+  if (opts.cooldown && audio.lastPlay[name] != null && (now - audio.lastPlay[name]) < opts.cooldown) return null;
+  audio.lastPlay[name] = now;
+  const big = (name === 'flower' || name === 'sinbaram' || name === 'shabang');
+  if (big) stopBigSfx(0.08);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const g = ctx.createGain();
+  g.gain.value = def.gain * (opts.gain != null ? opts.gain : 1);
+  src.connect(g);
+  g.connect(audio.sfxGain);
+  const when = Math.max(now, now + (opts.delay || 0.01));
+  try { src.start(when); } catch (err) { return null; }
+  if (big) {
+    const node = { src, g };
+    audio.big = node;
+    src.onended = () => { if (audio.big === node) audio.big = null; };
+  }
+  return { src, g };
+}
+
+function stopTalkVoice(fade = 0.06) {
+  const src = audio.voiceSrc;
+  const g = audio.voiceGain;
+  audio.voiceSrc = null; audio.voiceGain = null;
+  const ctx = audio.ctx;
+  if (!src || !ctx) return;
+  try {
+    const t = ctx.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0.0001, t + fade);
+    src.stop(t + fade + 0.02);
+  } catch (err) { /* noop */ }
+}
+
+/* 말풍선 말소리(talk_voice): 14.4초 원본에서 짧은 문장 구간 하나를 골라 재생.
+   0.7초 쿨다운 + 직전 말소리는 짧게 페이드아웃해 빠른 연속 탭에도 겹치지 않는다. */
+function playTalkVoice() {
+  const def = SFX_DEFS.talk;
+  if (!def || !canPlaySfx()) return;
+  const ctx = audio.ctx;
+  const buf = audio.bufs.talk;
+  if (!buf) return;
+  const nowMs = (window.performance && performance.now) ? performance.now() : Date.now();
+  if (nowMs - audio.lastTalkAt < TALK_COOLDOWN_MS) return;
+  audio.lastTalkAt = nowMs;
+  stopTalkVoice(0.05);
+  const idx = (audio.voicePhrase + 1) % TALK_PHRASES.length;
+  const ph = TALK_PHRASES[idx];
+  const when = ctx.currentTime + 0.01;
+  const end = when + ph.dur;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.linearRampToValueAtTime(def.gain, when + 0.03);
+  g.gain.setValueAtTime(def.gain, Math.max(when + 0.04, end - 0.09));
+  g.gain.linearRampToValueAtTime(0.0001, end);
+  src.connect(g);
+  g.connect(audio.sfxGain);
+  try { src.start(when, ph.at, ph.dur); } catch (err) { return; }
+  audio.voicePhrase = idx;
+  audio.voiceSrc = src;
+  audio.voiceGain = g;
+  src.onended = () => { if (audio.voiceSrc === src) { audio.voiceSrc = null; audio.voiceGain = null; } };
+}
+
+/* ── 사운드 버튼 · 음량 조절 탭 UI ── */
+function renderSoundTracks() {
+  if (!soundTracks) return;
+  if (BGM_TRACKS.length <= 1) { soundTracks.hidden = true; soundTracks.innerHTML = ''; return; }
+  soundTracks.hidden = false;
+  soundTracks.innerHTML = BGM_TRACKS.map((t) => `<button type="button" class="sp-track-btn ${t.id === audioSet.bgmTrack ? 'is-on' : ''}" data-bgm-track="${esc(t.id)}" aria-pressed="${t.id === audioSet.bgmTrack}">${esc(t.title)}</button>`).join('');
+}
+
+function renderSoundUI() {
+  const vol = audioSet.bgmVolume;
+  if (bgmVol) bgmVol.value = String(vol);
+  if (bgmVolVal) bgmVolVal.textContent = `${vol}%`;
+  const quiet = audioSet.muted || vol === 0;
+  if (soundBtn) {
+    soundBtn.classList.toggle('is-quiet', quiet);
+    soundBtn.setAttribute('aria-label', audioSet.muted ? '소리 설정 — 음소거됨' : `소리 설정 — BGM ${vol}%`);
+    soundBtn.setAttribute('title', audioSet.muted ? '소리 설정 (음소거됨)' : '소리 설정');
+  }
+  if (muteBtn) {
+    muteBtn.setAttribute('aria-pressed', String(audioSet.muted));
+    muteBtn.classList.toggle('is-muted', audioSet.muted);
+    if (muteIco) muteIco.textContent = audioSet.muted ? '🔇' : '🔊';
+    const lbl = muteBtn.querySelector('.sp-tog-label');
+    if (lbl) lbl.textContent = audioSet.muted ? '음소거됨' : '음소거';
+  }
+  if (sfxBtn) {
+    sfxBtn.setAttribute('aria-pressed', String(audioSet.sfx));
+    sfxBtn.classList.toggle('is-on', audioSet.sfx);
+    if (sfxIco) sfxIco.textContent = audioSet.sfx ? '🔔' : '🔕';
+    const lbl = sfxBtn.querySelector('.sp-tog-label');
+    if (lbl) lbl.textContent = audioSet.sfx ? '효과음 켜짐' : '효과음 꺼짐';
+  }
+  if (soundTrack) { const tr = bgmTrackOf(audioSet.bgmTrack); soundTrack.textContent = `♫ ${tr.title}`; }
+}
+
+function setSoundPopOpen(open) {
+  if (!soundPop || !soundBtn) return;
+  soundPop.hidden = !open;
+  soundBtn.classList.toggle('is-open', open);
+  soundBtn.setAttribute('aria-expanded', String(open));
+}
+
+/* BGM 트랙 바꾸기 (트랙이 늘었을 때 팝오버의 트랙 버튼에서 호출) */
+function setBgmTrack(id) {
+  const tr = bgmTrackOf(id);
+  if (!tr) return;
+  audioSet.bgmTrack = tr.id;
+  saveAudioSettings();
+  if (audio.bgmEl) {
+    audio.bgmStarted = false;
+    audio.bgmEl.src = bgmSrcOf(tr.id);
+    try { audio.bgmEl.load(); } catch (err) { /* noop */ }
+    startBgmIfReady();
+  }
+  renderSoundTracks();
+  renderSoundUI();
+}
+
+if (soundBtn) {
+  soundBtn.addEventListener('click', () => {
+    const willOpen = !!(soundPop && soundPop.hidden);
+    setSoundPopOpen(willOpen);
+    if (willOpen) { renderSoundTracks(); renderSoundUI(); playSfx('btn'); }
+    else { saveAudioSettings(); renderSoundUI(); playSfx('btn'); }   // 다시 누르면 닫으면서 값 저장
+  });
+}
+if (bgmVol) {
+  bgmVol.addEventListener('input', () => {
+    audioSet.bgmVolume = Math.max(0, Math.min(100, Math.round(Number(bgmVol.value) || 0)));
+    applyAudioGains();      // 슬라이더를 움직이는 동안 실시간 반영 (GainNode)
+    saveAudioSettings();
+    renderSoundUI();
+  });
+  bgmVol.addEventListener('change', () => { saveAudioSettings(); renderSoundUI(); });
+}
+if (muteBtn) {
+  muteBtn.addEventListener('click', () => {
+    audioSet.muted = !audioSet.muted;
+    applyAudioGains();
+    saveAudioSettings();
+    renderSoundUI();
+    if (!audioSet.muted) playSfx('btn');    // 음소거를 풀 때만 확인음(끌 때는 이미 소리가 꺼짐)
+  });
+}
+if (sfxBtn) {
+  sfxBtn.addEventListener('click', () => {
+    audioSet.sfx = !audioSet.sfx;
+    applyAudioGains();
+    saveAudioSettings();
+    renderSoundUI();
+    if (audioSet.sfx && !audioSet.muted) playSfx('btn');
+  });
+}
+if (soundTracks) {
+  soundTracks.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bgm-track]');
+    if (b) setBgmTrack(b.dataset.bgmTrack);
+  });
+}
+/* 음량 조절 탭 바깥을 누르면 닫으면서 저장 */
+document.addEventListener('pointerdown', (e) => {
+  if (!soundPop || soundPop.hidden) return;
+  if (e.target && e.target.closest && e.target.closest('#soundCtl')) return;
+  setSoundPopOpen(false);
+  saveAudioSettings();
+  renderSoundUI();
+}, true);
+
+/* 일반 버튼 클릭 효과음(btn_clean) — 체크박스(.chk)·핫스팟·말풍선·사운드 설정은 각자/조용히 */
+document.addEventListener('click', (e) => {
+  const t = e.target && e.target.closest ? e.target.closest('button') : null;
+  if (!t || t.disabled) return;
+  if (t.closest('#soundCtl')) return;
+  if (t === bubbleEl || t.classList.contains('hotspot') || t.classList.contains('chk')) return;
+  if (t.id === 'exStatus' || t.id === 'exYesBtn') return;   // 운동 완료 → ding/sinbaram (exerciseDone·toggleExerciseDone)
+  playSfx('btn');
+});
 
 /* ─────────────────────────── 파생 값 ─────────────────────────── */
 
@@ -600,6 +1007,7 @@ function showBubble(lines, opts = {}) {
 function typeLine(line) {
   clearBubbleTimers();
   setName(line.name || '');
+  playTalkVoice();                    // 말풍선 대사 표시·넘김 → 말소리(talk_voice 문장 구간, 쿨다운 적용)
   if (typeof line.onEnter === 'function') line.onEnter();
   bub.full = typeof line.text === 'function' ? String(line.text()) : line.text;
   bub.typing = true;
@@ -1970,6 +2378,7 @@ function changeOutfit(opts = {}) {
   }
   state.outfit = target;
   saveState();
+  playSfx('shabang');                 // 옷 갈아입기 완료 — 샤방 효과음
   ui.homePhase = 'wardrobe-done';       // 갈아입기 완료 상태: [갈아입기]를 누르면 드레스룸을 닫고 옷장 장면으로
   // 드레스룸 뒤 배경(옷장 장면)도 새 옷에 맞는 미리보기 클립으로 — 19/20 전환 클립은 재생하지 않는다
   player.play([previewClip()], { loop: true });
@@ -2083,6 +2492,8 @@ function exerciseDone(minutes) {
   // 2026-12-21 도아 님 지시: 운동 완료를 체크하면 체크 해제 전까지 박수 리액션을 계속 반복한다
   player.play(['r-exercise'], { loop: true });
   burst('flower');
+  playSfx('ding');                         // 운동 완료 띨롱 + 신바람
+  playSfx('sinbaram', { delay: 0.2 });
   const exName = tabLabel('exercise');
   showBubble([{ name: 'リク', text: () => (minutes ? `오늘 ${tabLabel('exercise')} ${minutes}분 완료! 정말 멋져요!` : `와! 오늘 ${tabLabel('exercise')} 완료! 정말 멋져요!`) }], { burstPop: true });
   applyOverlays();   // 말풍선 속 “예!” 버튼 숨김
@@ -2162,6 +2573,7 @@ function toggleExerciseDone() {
     rec.done = false;
     saveState();
     renderExercise();
+    playSfx('btn');
     if (ui.tab === 'exercise') {
       resumeExerciseLoop();
       showToast(`오늘 ${tabLabel('exercise')} 완료를 취소했어요`);
@@ -2214,10 +2626,12 @@ function toggleStudy(id) {
   renderStudy();
   if (ui.tab !== 'study') return;
   const base = ui.studyPhase === 'riku' ? '15' : '14';
+  playSfx(item.done ? 'ding' : 'btn');
   if (item.done) {
     player.play(['r-smile', base], { loop: true });
     if (allStudyDone()) {
       burst('applause');
+      playSfx('sinbaram', { delay: 0.15 });   // 공부 전부 완료 — 신바람 축하
       showBubble([{ name: 'リク', text: () => `오늘 ${tabLabel('study')} 전부 끝냈어! 정말 대단해! 🎉` }], { burstPop: true });
     }
   } else {
@@ -2387,6 +2801,7 @@ function toggleAllBoard() {
   const before = remainingTodos();
   refs.forEach((r) => { r.item.done = next; });
   saveState();
+  if (next) playSfx('ding');
   renderAccordions();
   renderBoard();
   applyOverlays();
@@ -2539,6 +2954,7 @@ function playTodoClap() {
 
 function playCelebrate() {
   const line = [{ name: 'リク', text: '오늘의 할 일을 모두 끝냈어! 정말 잘했어! 🎉' }];
+  playSfx('flower', { delay: 0.25 });    // 오늘의 할 일 전부 완료 — 꽃 축하 효과음
   // 축하 클립(08 집 앞)은 홈에서만 재생한다. 광장 완료 영상(16·17)은 제거했다(2026-12-23).
   // 주민센터(메인) 등 다른 탭에서는 축하 장면을 틀지 않고 말풍선·박수만 보여 준다.
   if (ui.tab !== 'home') {
@@ -2623,6 +3039,7 @@ function toggleTodo(id) {
   const before = remainingTodos();
   todo.done = !todo.done;
   saveState();
+  playSfx(todo.done ? 'ding' : 'btn');   // 체크 완료는 띨롱, 해제는 버튼음
   renderAccordions();
   renderBoard();
   applyOverlays();
@@ -2649,6 +3066,7 @@ function toggleEvent(listName, id) {
   if (!ev) return;
   ev.done = !ev.done;
   saveState();
+  playSfx(ev.done ? 'ding' : 'btn');
   renderAccordions();
   renderBoard();
   applyOverlays();
@@ -3444,6 +3862,7 @@ function revealFirstScene(mode) {
   markOpeningSeen();
   startFirstSceneUnderOpening();
   revealBelowStage();
+  resumeAudioContext();              // 오프닝이 끝나면(또는 건너뛰면) BGM 시작 — 컨텍스트가 아직 suspend 면 resume 뒤 시작
   const wait = mode === 'skip' ? OPENING_SKIP_FADE_MS : OPENING_FADE_MS;
   openingEl.classList.remove('is-leaving', 'is-skip');
   if (mode === 'skip') openingEl.classList.add('is-skip');
@@ -3463,6 +3882,7 @@ function finishOpeningNow() {
   markOpeningSeen();
   startFirstSceneUnderOpening();
   revealBelowStage();
+  resumeAudioContext();
   openingEl.hidden = true;
   openingEl.classList.remove('is-leaving', 'is-skip');
   teardownOpening();
@@ -3572,6 +3992,8 @@ let lastDayKey = todayKey();
 
 function init() {
   syncEditorUI();                 // ?edit=1/localStorage 편집자 모드 표시 반영(배포 모드면 연필 버튼 숨김)
+  ensureAudio();                  // Web Audio · 효과음 버퍼 미리 준비 (재생은 첫 터치 unlock 뒤)
+  renderSoundUI();
   updateStageScale();
   renderDday();
   renderClock();
@@ -3613,9 +4035,11 @@ function init() {
      (끝까지 재생된 영상(ended)은 터치해도 처음부터 다시 틀지 않는다 — 마지막 프레임 정지 유지) */
   stage.addEventListener('pointerdown', () => { if (video.paused && !video.ended) ensurePlaying(); }, { passive: true });
 
-  /* 다른 앱/탭에 갔다가 돌아오면 재생 유지 */
+  /* 다른 앱/탭에 갔다가 돌아오면 재생 유지 (+ 오디오 컨텍스트가 잠겼으면 다시 깨운다) */
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && video.paused && !video.ended && video.getAttribute('src')) ensurePlaying();
+    if (document.hidden) return;
+    if (audio.unlocked) resumeAudioContext();
+    if (video.paused && !video.ended && video.getAttribute('src')) ensurePlaying();
   });
 
   resetIdleTimer();

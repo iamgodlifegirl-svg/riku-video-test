@@ -8,13 +8,39 @@
   <meta name="description" content="모여봐요 리쿠의 숲 — iPhone/iPad Safari 탭 상호작용 테스트용 웹 앱 (데모 데이터)">
   <title>모여봐요 리쿠의 숲 · 탭 상호작용 테스트</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A1%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=e6a1c4f9">
+  <link rel="stylesheet" href="styles.css?v=b4e7d2a9">
 </head>
 <body>
 <div class="app" id="app">
 
   <!-- ───────────── 상단: 로고 ───────────── -->
   <header class="topbar">
+    <!-- ───────────── 사운드 버튼(왼쪽 위) · 음량 조절 탭 (2026-12-28 도아 님 지시) ─────────────
+         스피커 버튼을 누르면 음량 조절 탭이 열리고, 다시 누르면 닫히면서 값이 저장된다.
+         BGM 음량 슬라이더 · 음소거 · 효과음 토글 — 값은 localStorage('riku-audio/v1') 에 저장.
+         오프닝 영상 중에는 body.is-opening 으로 함께 숨긴다. -->
+    <div class="sound-ctl" id="soundCtl">
+      <button class="sound-btn" id="soundBtn" type="button" aria-expanded="false" aria-controls="soundPop" aria-label="소리 설정" title="소리 설정">
+        <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.2 9.1v5.8h3.9l5.1 4.1V5L7.1 9.1H3.2Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>
+        <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.2 9.1v5.8h3.9l5.1 4.1V5L7.1 9.1H3.2Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m15.4 9.5 5 5m0-5-5 5"/></svg>
+      </button>
+      <div class="sound-pop" id="soundPop" hidden role="group" aria-label="음량 조절">
+        <div class="sp-head">
+          <span class="sp-title">소리 설정</span>
+          <span class="sp-track" id="soundTrack">♫ NCT WISH STEADY</span>
+        </div>
+        <div class="sp-tracks" id="soundTracks" hidden></div>
+        <label class="sp-vol" for="bgmVol">
+          <span class="sp-label">BGM 음량</span>
+          <input id="bgmVol" type="range" min="0" max="100" step="1" value="30" aria-label="BGM 음량">
+          <span class="sp-val" id="bgmVolVal">30%</span>
+        </label>
+        <div class="sp-toggles">
+          <button class="sp-tog" id="muteBtn" type="button" aria-pressed="false" title="음소거 켜기/끄기"><span class="sp-ico" id="muteIco" aria-hidden="true">🔊</span><span class="sp-tog-label">음소거</span></button>
+          <button class="sp-tog is-on" id="sfxBtn" type="button" aria-pressed="true" title="효과음 켜기/끄기"><span class="sp-ico" id="sfxIco" aria-hidden="true">🔔</span><span class="sp-tog-label">효과음 켜짐</span></button>
+        </div>
+      </div>
+    </div>
     <div class="logo-pill" id="logoPill">
       <img id="logoImg" src="media/logo-transparent.png" alt="모여봐요 리쿠의 숲 로고" width="820" height="528" decoding="async">
     </div>
@@ -336,6 +362,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=e6a1c4f9"></script>
+<script src="app.js?v=b4e7d2a9"></script>
 </body>
 </html>
