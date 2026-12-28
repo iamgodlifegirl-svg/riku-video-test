@@ -379,3 +379,26 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - **캐시 버스터 `f5e18a06`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`.
 - 바뀐 파일: `app.js`, `index.html`, `media/scene-outfits.json`, `media/11_house_exit_mint.mp4`, `README.md`.
 - 테스트(390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-home-exit-verify/verify_home_exit_mint.py` 로컬 17/17 PASS · 라이브(`?v=f5e18a06`) 17/17 PASS — 일반 링크에서 드레스룸 민트 후드 카드 탭 → `state.outfit=mint` 저장, 민트 옷장 미리보기 `20_wardrobe_done_mint.mp4`, 집 나가기 → `11_house_exit_mint.mp4` 요청·206 응답·실제 재생(1280×720 · 4.625초 · 시간 진행) → 종료 후 `06_house_idle-greet_mint.mp4` 자동 전환·house 복귀, 기본 `11_house_exit.mp4` 요청 0건. 기본 복 회귀: 집 나가기 `11_house_exit.mp4`(960×540) → `06_house_idle-greet.mp4`, `11_house_exit_mint.mp4` 요청 0건. 편집자 링크(`?edit=1&v=f5e18a06`) 편집자 모드·첫 화면 재생 확인, 콘솔·404·실패 요청 0. 스크린샷 `work/riku-home-exit-verify/shots/local/`·`shots/live/`. 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.
+
+## 2026-12-28 추가 25 — 🚀 프리뷰 UI·폰트 이식 + 실제 Google OAuth/양방향 연동 + 월간 달력 팝업 모달 (커밋 `32852a4`)
+도아 님 승인에 따라 로컬 프리뷰(`work/riku-howto-preview/site/`)의 UI·폰트 변경을 라이브에 이식하고, 실제 Google OAuth 2.0(Calendar·Tasks 양방향)과 월간 달력 팝업 모달을 추가했다. 민트 1번(`11_house_exit_mint.mp4`, `media/scene-outfits.json`)은 그대로 보존했다.
+
+- **1) 프리뷰 UI·폰트 이식 (모두 라이브 반영)**
+  - `★ how to` 화면 맨 하단 접기/펼치기(기본 접힘 · 별 SVG `#A89272` + 작은 `how to`), 테두리 없는 작은 연필(`#tabEdit`, 아이콘 13px · 터치 40×40), 30×30 스피커·구글 `G` 아이콘 버튼(아이콘 15px · `::after` 터치 영역 44×44), 확대 시계(17px)+날씨 이모티콘(Open-Meteo)+시계 설정 팝오버(시간대 6개·날씨 ON/OFF, `riku-clock/v1` 저장), 로고 터치 → 오프닝 다시 재생, `오늘의 일정` 기본 접힘, 일반 모드 홈 `Closet` 버튼 하나(누르면 바로 드레스룸), 무료 웹폰트 SUIT(대사 자막 `.bubble-text`)·NanumSquareRound(나머지 UI)와 2차 축소 글씨(10.5px/11px/12px/9.5px) 모두 이식.
+  - `media/scene-outfits.json`·`media/11_house_exit_mint.mp4`·`CLIPS['11']` 민트 주석·`hasOutfitScene` 주석(18 만 폴백)은 그대로 유지(프리뷰 사본으로 덮이지 않게 이식 후 재적용).
+- **2) 실제 Google OAuth 2.0 (`Calendar` + `Tasks`, 양방향)**
+  - 클라이언트 ID `521255930117-6doug4s7538hgn43m5aumbdegmbfu1jm.apps.googleusercontent.com`, GIS `https://accounts.google.com/gsi/client` `initTokenClient` 사용. scope: `https://www.googleapis.com/auth/calendar.events` · `https://www.googleapis.com/auth/tasks`.
+  - **G 버튼 → 선택 팝업(`#googlePop`)**: `[✓] 구글 캘린더 (일정 보기·추가)` · `[✓] 구글 할 일 (Tasks 보기·추가·완료)` 체크한 항목만 합친 scope 로 `requestAccessToken`. 하나도 안 고르면 안내 문구. 연결된 상태면 상태 표시(연결됨/재연결 필요) · 체크 변경 시 `항목 변경 적용` · `재연결` · `연결 해제`(토큰 revoke, 서버 목록 비움).
+  - 토큰은 메모리에만 두고(저장 안 함) 연결 항목만 `localStorage['riku-google/v1']` 에 저장. 새로고침 뒤에는 `connected + tokenExpired` 로 남아 팝업에서 `재연결` 안내.
+  - **구글 캘린더**: 연결 시 `GET /calendars/primary/events`(`singleEvents=true&orderBy=startTime`, 달력 그리드 범위=이번 달·이번 주·오늘 포함)로 불러와 `state.googleEvents` 에 저장 → `오늘의 일정`·`이번 주 일정`·`오늘의 할 일`(아니라 일정)·달력에 노랑(로컬)/초록(구글) 알약으로 표시. 앱에서 `+ 일정 추가` → `POST /calendars/primary/events`(종일은 `date`, 시간은 `dateTime`+기기 `timeZone`), 달력 `+ 이 날 일정 추가`(주 제한 없음)도 같은 POST. 구글 일정 삭제 → `DELETE /calendars/primary/events/{id}`, 수정 → `PATCH`. 실패 시 토스트(`구글 캘린더에서 삭제하지 못했어요` / 추가 실패는 `…기기에만 저장했어요`).
+  - **Google Tasks**: 연결 시 `GET /tasks/v1/lists/@default/tasks?showCompleted=true&showHidden=true` 로 미완료 + 오늘 완료/오늘 마감만 골라 `state.googleTasks` 에 저장 → `오늘의 할 일`(아코디언·브리핑 게시판·우체통·달력 상세)에 합쳐 표시. 할 일 추가 → `POST /lists/@default/tasks`, 완료 체크 → `PATCH {status:'completed'|'needsAction'}`, 삭제 → `DELETE`, 전체 선택/해제도 연결 항목은 PATCH.
+  - 연결 전에는 기존 localStorage 데모 데이터로 그대로 동작. 푸터 문구를 "구글 버튼으로 구글 캘린더·할 일을 연결하면 실제 계정과 오가요. 연결 전에는 데모 데이터로 동작해요."로 갱신.
+- **3) 월간 달력 팝업 모달**
+  - `이번 주 일정` 아코디언 헤더 오른쪽(접기/펼치기 옆, `acc-head` 의 형제 버튼이라 아코디언이 토글되지 않음)에 작은 달력 SVG 버튼(`.acc-cal-btn`, 32px).
+  - 참조 사진(`attachments/2026-12-28/IMG_6700-…jpg`)의 둥근 카드형 7열(일~토) 월간 달력 + 날짜 아래 색상 알약(`| 제목`)을 크림(`#FFFDF6`/`#FBF6E9`)·코코아 브라운(`#C9AE7C`/`#6B5638`) 톤으로 구현. 오늘 칸 강조(크림 음영+초록 링), 일요일 빨간빛·토요일 파랑빛·다른 달 날짜 연한 회색.
+  - 상단 `◀ 2026년 12월 ▶`: 화살표로 앞뒤 달 이동, `2026년 12월` 을 누르면 연·월 선택기(해 ‹ › + 1~12월 미니 월 그리드)가 열려 원하는 달로 바로 점프.
+  - 날짜 칸을 누르면 아래 상세 영역에 그날 일정·할 일(체크·삭제 포함)과 `+ 이 날 일정 추가` 버튼. 닫기는 ✕·배경 탭·Esc.
+  - 칸에는 최대 4알약 + `+N` 더보기: 노랑=로컬 일정, 초록 `.cal-pill-gcal`=구글 캘린더, 라일락=할 일.
+- **캐시 버스터 `fe286a88`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`.
+- 바뀐 파일: `app.js`, `styles.css`, `index.html`, `README.md` (`media/**` 변경 없음 — 민트 11 포함 그대로).
+- 테스트(390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-google-cal-verify/verify_google_cal.py` **로컬 76/76 PASS · 라이브(`?v=fe286a88`) 76/76 PASS** — 프리뷰 UI/폰트/아코디언/Closet/★how to/스피커·시계 팝오버/로고 재생/편집자 모드 회귀, 달력 팝업 열기(아코디언 비토글)·월 이동·연/월 선택기 점프·날짜 클릭 상세·`+ 이 날 일정 추가`·닫기 3종, G 선택 팝업(둘 다 체크/캘린더만/할 일 추가)·GIS `initTokenClient` client_id·scope 확인·가짜 토큰 콜백(구글 API는 Playwright 라우트 모의 응답), Calendar GET/POST/PATCH/DELETE·Tasks GET/POST/PATCH(status completed/needsAction)/DELETE 양방향 반영, 실패 시 토스트, 연결 해제, 새로고침 뒤 재연결 필요 표시·토큰 없을 때 API 미호출, 콘솔·페이지 오류 0. 회귀 `work/riku-google-cal-verify/verify_home_exit_regression.py`(민트 11 홈 나오기) **로컬 17/17 · 라이브 17/17 PASS**. 스크린샷 `work/riku-google-cal-verify/shots/local/`·`shots/live/`(`01-calendar-open.png` 달력 팝업, `05-main-after-connect.png` 메인, `03-google-popup.png` G 선택 팝업 등). 실제 구글 계정 로그인·실제 API 응답과 iPhone Safari 실기기 확인은 헤드리스 검증 범위 밖이다.
