@@ -41,7 +41,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = 'f4c2a9e7';
+const ASSET_VER = '9b7e4d2c';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -466,7 +466,7 @@ const AUDIO_KEY = 'riku-audio/v1';
 /* BGM 트랙 목록 — 곡이 늘면 여기에 추가한다(표시 이름은 title). */
 const BGM_TRACKS = [
   { id: 'steady', title: 'NCT WISH STEADY', file: 'media/audio/bgm/nct-wish-steady.m4a' },
-  { id: 'ode', title: 'NCT WISH Ode to Love', file: 'media/audio/bgm/nct-wish-ode-to-love.m4a' },
+  { id: 'ode-to-love', title: 'NCT WISH Ode to Love', file: 'media/audio/bgm/nct-wish-ode-to-love.m4a' },
 ];
 const BGM_RANDOM_ID = 'random';
 /* 배경음악 선택 목록(음량 조절 탭 안) — 랜덤(곡이 끝날 때마다 랜덤으로 다음 곡) + 곡별 고정(루프) */
@@ -504,7 +504,8 @@ function loadAudioSettings() {
     s.bgmVolume = Number.isFinite(vol) ? Math.max(0, Math.min(100, Math.round(vol))) : BGM_DEFAULT_VOLUME;
     s.muted = o.muted === true;
     s.sfx = o.sfx !== false;
-    if (BGM_OPTIONS.some((opt) => opt.id === o.bgmTrack)) s.bgmTrack = o.bgmTrack;
+    const track = ({ ode: 'ode-to-love' })[o.bgmTrack] || o.bgmTrack;   // 예전 저장값('ode') 호환 — 2026-12-28 드롭다운 개편
+    if (BGM_OPTIONS.some((opt) => opt.id === track)) s.bgmTrack = track;
   } catch (err) { /* 저장값을 읽지 못하면 기본값 */ }
   return s;
 }
@@ -759,10 +760,17 @@ function playTalkVoice() {
 }
 
 /* ── 사운드 버튼 · 음량 조절 탭 UI ── */
+/* 2026-12-28 도아 님 지시: 배경음악 선택 UI를 알약 버튼 3개 → 네이티브 <select> 드롭다운(#soundTracks)으로.
+   선택지는 BGM_OPTIONS 에서 만들고(곡이 늘면 BGM_TRACKS 에만 추가하면 자동 반영), 현재 모드를 선택값으로 보여 준다. */
 function renderSoundTracks() {
   if (!soundTracks) return;
   const mode = bgmModeId();
-  soundTracks.innerHTML = BGM_OPTIONS.map((o) => `<button type="button" class="sp-track-btn ${o.id === mode ? 'is-on' : ''}" data-bgm-track="${esc(o.id)}" aria-pressed="${o.id === mode}">${esc(o.title)}</button>`).join('');
+  const have = Array.from(soundTracks.options).map((opt) => opt.value);
+  const want = BGM_OPTIONS.map((o) => o.id);
+  if (have.length !== want.length || have.some((v, i) => v !== want[i])) {
+    soundTracks.innerHTML = BGM_OPTIONS.map((o) => `<option value="${esc(o.id)}">${esc(o.title)}</option>`).join('');
+  }
+  if (soundTracks.value !== mode) soundTracks.value = mode;
 }
 
 function renderSoundUI() {
@@ -790,6 +798,7 @@ function renderSoundUI() {
     if (lbl) lbl.textContent = audioSet.sfx ? '효과음 켜짐' : '효과음 꺼짐';
   }
   if (soundTrack) { const tr = bgmTrackOf(audio.curTrackId || initialTrackForMode()); soundTrack.textContent = `♫ ${tr.title}`; }
+  if (soundTracks && soundTracks.value !== bgmModeId()) soundTracks.value = bgmModeId();
 }
 
 function setSoundPopOpen(open) {
@@ -861,9 +870,8 @@ if (sfxBtn) {
   });
 }
 if (soundTracks) {
-  soundTracks.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-bgm-track]');
-    if (b) setBgmTrack(b.dataset.bgmTrack);
+  soundTracks.addEventListener('change', () => {
+    setBgmTrack(soundTracks.value);   // 드롭다운에서 고르는 즉시 그 곡으로 전환 · 저장
   });
 }
 /* 음량 조절 탭 바깥을 누르면 닫으면서 저장 */

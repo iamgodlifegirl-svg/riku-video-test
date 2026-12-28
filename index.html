@@ -8,7 +8,7 @@
   <meta name="description" content="모여봐요 리쿠의 숲 — iPhone/iPad Safari 탭 상호작용 테스트용 웹 앱 (데모 데이터)">
   <title>모여봐요 리쿠의 숲 · 탭 상호작용 테스트</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A1%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=f4c2a9e7">
+  <link rel="stylesheet" href="styles.css?v=9b7e4d2c">
 </head>
 <body>
 <div class="app" id="app">
@@ -17,7 +17,7 @@
   <header class="topbar">
     <!-- ───────────── 사운드 버튼(왼쪽 위) · 음량 조절 탭 (2026-12-28 도아 님 지시) ─────────────
          스피커 버튼을 누르면 음량 조절 탭이 열리고, 다시 누르면 닫히면서 값이 저장된다.
-         배경음악 선택(🎲 랜덤 · NCT WISH STEADY · NCT WISH Ode to Love) · BGM 음량 슬라이더 · 음소거 · 효과음 토글
+         배경음악 선택 드롭다운(🎲 랜덤 · NCT WISH STEADY · NCT WISH Ode to Love) · BGM 음량 슬라이더 · 음소거 · 효과음 토글
          — 값은 localStorage('riku-audio/v1') 에 저장. 오프닝 영상 중에는 body.is-opening 으로 함께 숨긴다. -->
     <div class="sound-ctl" id="soundCtl">
       <button class="sound-btn" id="soundBtn" type="button" aria-expanded="false" aria-controls="soundPop" aria-label="소리 설정" title="소리 설정">
@@ -29,9 +29,18 @@
           <span class="sp-title">소리 설정</span>
           <span class="sp-track" id="soundTrack">♫ NCT WISH STEADY</span>
         </div>
+        <!-- 2026-12-28 도아 님 지시: 배경음악 알약 버튼 3개 → 동물의 숲 톤(크림·코코아 브라운 테두리·둥근 모서리·우측 화살표)
+             네이티브 <select> 드롭다운. iOS Safari 터치·접근성이 좋고 팝오버 밖으로 잘리지 않는다. -->
         <div class="sp-sec">
-          <span class="sp-label" id="soundTracksLabel">배경음악</span>
-          <div class="sp-tracks" id="soundTracks" role="group" aria-labelledby="soundTracksLabel"></div>
+          <label class="sp-label" for="soundTracks">배경음악</label>
+          <div class="sp-select-wrap">
+            <select class="sp-select" id="soundTracks" name="bgmTrack">
+              <option value="random">🎲 랜덤</option>
+              <option value="steady">NCT WISH STEADY</option>
+              <option value="ode-to-love">NCT WISH Ode to Love</option>
+            </select>
+            <svg class="sp-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+          </div>
         </div>
         <label class="sp-vol" for="bgmVol">
           <span class="sp-label">BGM 음량</span>
@@ -365,6 +374,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=f4c2a9e7"></script>
+<script src="app.js?v=9b7e4d2c"></script>
 </body>
 </html>
