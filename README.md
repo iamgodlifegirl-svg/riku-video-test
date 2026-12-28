@@ -251,3 +251,10 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - **캐시 버스터 `5d0a7f3c`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`.
 - 바뀐 파일: `app.js`, `index.html`, `README.md`.
 - 테스트(로컬): `work/broadcast-verify/broadcast_verify.py` 34/34 · `work/riku-forest-web-shots3/test-runner-playwright.py` 125/125 · `work/finish-reaction-verify/verify_fix.py` 21/21 · `work/mint-outfit-verify/verify_mint.py` 30/30 PASS. (각 스크립트의 `05` 기대값을 "05 없이 바로 게시판 + 03t 루프 유지"로 수정)
+
+## 2026-12-28 추가 17 — 뮤즈 새 영상 5종 중 통과 3종(2·3·4번) 반영
+- **2번 홈 집 실내(민트 날개옷) → `media/10_house-interior_idle_mint.mp4`(신규)**: 원본 `work/slack-muse-review/1798421317.527279/home-indoor-mint-wing-outfit-final-v2.mp4`(1280×720 · 24fps · 8.00s · 192프레임 · 무음, MD5 `bbeb81427069a74cfc74478080f8fc06`)를 변환 없이 그대로 복사. `media/scene-outfits.json` 의 `outfits.mint` 에 `10_house-interior_idle.mp4` 를 등재해 민트 후드일 때 홈 실내가 `_mint` 클립으로 재생된다.
+- **3번 옷장 갈아입기 완료(기본형) → `media/20_wardrobe_done.mp4` 교체**: 원본 `final-1280x720-24fps-4s-silent.mp4`(1280×720 · 24fps · 4.00s · 96프레임 · 무음, MD5 `34eb55d2cb6d2e770d22e5ee62d5ce2a`). 기존 `20_wardrobe_done.mp4`(민트 옷장 클립)는 `media/20_wardrobe_done_mint.mp4` 로 남기고 `outfits.mint` 에 `20_wardrobe_done.mp4` 를 등재해, 민트 후드의 옷장 미리보기 배경(`previewClip()` → `20`)은 기존처럼 민트 클립으로 재생된다.
+- **4번 기본형 옷장 대기(무한루프) → `media/18_wardrobe_preview.mp4` 교체**: 원본 `wardrobe-idle-loop-final.mp4`(1280×720 · 24fps · 4.00s · 96프레임 · 무음, MD5 `76a17d6cafba0fe3e0f8daa5e048daa9`, 루프 MAE 1.32/255). 기본 복·가쿠란 옷장 배경(`previewClip()` → `18`)이 이 클립으로 바뀐다.
+- **캐시 버스터 `92fa6e2d`**: `index.html`(`styles.css?v=`·`app.js?v=`), `app.js` 의 `ASSET_VER`, 바뀐 클립 `CLIPS['10']`·`CLIPS['18']`·`CLIPS['20']` 에 `v: ASSET_VER`(`?v=`), `OUTFIT_SCENE_MANIFEST` 에도 `?v=${ASSET_VER}`.
+- 바뀐 파일: `app.js`, `index.html`, `media/scene-outfits.json`, `README.md`, `media/10_house-interior_idle_mint.mp4`(신규), `media/20_wardrobe_done_mint.mp4`(신규·기존 민트 클립 보존), `media/20_wardrobe_done.mp4`(교체), `media/18_wardrobe_preview.mp4`(교체).

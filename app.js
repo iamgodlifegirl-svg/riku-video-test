@@ -38,7 +38,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = '5d0a7f3c';
+const ASSET_VER = '92fa6e2d';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -92,7 +92,7 @@ const CLIPS = {
   '07': { file: '07_house_mailbox-idle.mp4' },
   '08': { file: '08_house_celebrate.mp4' },
   '09': { file: '09_house_enter.mp4' },
-  '10': { file: '10_house-interior_idle.mp4', startAt: 0.12 },
+  '10': { file: '10_house-interior_idle.mp4', startAt: 0.12, v: ASSET_VER },
   '11': { file: '11_house_exit.mp4' },
   '12': { file: '12_exercise_loop.mp4' },
   '13': { file: '13_exercise_ask.mp4' },
@@ -100,9 +100,9 @@ const CLIPS = {
   '15': { file: '15_dialogue_riku-talk.mp4' },
   '16': { file: '16_complete_jump.mp4' },        // 사용 안 함 — 광장 완료 영상(2026-12-23 제거)
   '17': { file: '17_complete_celebrate.mp4' },   // 사용 안 함 — 광장 완료 영상(2026-12-23 제거)
-  '18': { file: '18_wardrobe_preview.mp4' },
+  '18': { file: '18_wardrobe_preview.mp4', v: ASSET_VER },
   '19': { file: '19_wardrobe_change.mp4' },
-  '20': { file: '20_wardrobe_done.mp4' },
+  '20': { file: '20_wardrobe_done.mp4', v: ASSET_VER },
   'r-flower': { file: 'reaction_flower-smile.mp4' },
   'r-music': { file: 'reaction_music-note.mp4' },
   'r-clap': { file: 'reaction_clap.mp4' },
@@ -1001,9 +1001,11 @@ function chromaLoop(ts) {
      그러면 그 클립은 media/NN_…_<옷이름>.mp4 로 재생한다(옷 이름: basic · mint · gakuran, 나중에 red-raglan).
    · 적어 둔 파일이 실제로 없어 영상 오류가 나면 원래 클립(media/NN_….mp4)으로 조용히 폴백한다.
    · 포스터가 있는 클립(03t)은 포스터도 media/NN_…_<옷이름>-poster.jpg 로 바꿔 쓴다(없으면 원래 포스터).
-   · 지금은 outfits.mint 에 아잉(민트) 날개옷 12종 세트가 적혀 있다(10·11·18 은 아직 없어 기본 클립으로 폴백). */
+   · 지금은 outfits.mint 에 아잉(민트) 날개옷 세트가 적혀 있다(11·18 은 아직 없어 기본 클립으로 폴백).
+     2026-12-28: 10_house-interior_idle_mint.mp4(민트 홈 실내) 추가, 20_wardrobe_done.mp4 는 기본형 클립으로 교체되면서
+     기존 민트 옷장 클립을 20_wardrobe_done_mint.mp4 로 남겨 outfits.mint 에 등재(민트 옷장 미리보기 배경 유지). */
 const OUTFIT_SCENE_TAG = { default: 'basic', mint: 'mint', gakuran: 'gakuran', 'red-raglan': 'red-raglan' };
-const OUTFIT_SCENE_MANIFEST = 'media/scene-outfits.json';
+const OUTFIT_SCENE_MANIFEST = `media/scene-outfits.json?v=${ASSET_VER}`;
 let outfitSceneOutfits = {};          // { mint: ['18_....mp4', ...], ... }
 let outfitSceneManifestAsked = false;
 const outfitSceneFailed = new Set();  // 옷 버전 재생이 실패해 폴백된 src — 다시 시도하지 않는다
