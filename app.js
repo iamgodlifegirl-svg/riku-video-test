@@ -20,11 +20,13 @@
 const STORAGE_KEY = 'riku-forest-web-test/v2';
 
 /* ── 편집자 모드 / 배포 모드 ──
-   · 편집자 모드: URL ?edit=1 (또는 localStorage riku-editor=1) — 옷 카드로 실제 갈아입기, 메뉴 글자 연필 편집.
-   · 배포 모드(일반 모드): 일반 링크(플래그 없음) — 드레스룸은 그대로 보이고, 완성된 기본 복·민트 후드 카드는 누르면 바로
-     갈아입는다(2026-12-28 도아 님 지시). 가쿠란처럼 아직 준비 중인 옷만 "아직 준비 중입니다" 토스트를 띄우고
+   · 편집자 모드: URL 에 ?edit=1 이 있을 때만 — 옷 카드로 실제 갈아입기(가쿠란 포함), 메뉴 글자 연필 편집.
+   · 배포 모드(일반 모드): ?edit=1 이 없는 모든 주소(일반 링크 ?v=… 포함) — 드레스룸은 그대로 보이고, 완성된 기본 복·민트 후드 카드는
+     누르면 바로 갈아입는다(2026-12-28 도아 님 지시). 가쿠란처럼 아직 준비 중인 옷만 "아직 준비 중입니다" 토스트를 띄우고
      옷을 바꾸지 않는다. 편집자 전용 UI(연필 편집 버튼)는 숨긴다.
-   · ?edit=1 / ?edit=0 은 localStorage(riku-editor)에 기억해 새로고침·탭 이동에도 유지된다.
+   · 2026-12-28 수정: 예전에는 ?edit=1 로 한 번 열면 localStorage(riku-editor)에 남아 일반 링크도 편집자 모드로 열렸고,
+     그 때문에 일반 링크에서 가쿠란이 갈아입혀졌다. 이제 편집자 모드는 URL 의 ?edit=1 로만 켜지고, 일반 링크로 열면
+     남아 있던 저장값을 지운다(새로고침해도 편집자 링크는 주소에 ?edit=1 이 남아 그대로 유지된다).
      [편집자 모드 해제] 버튼은 저장값과 URL 의 edit 값을 함께 지운다. */
 const EDITOR_KEY = 'riku-editor';
 const DEPLOY_NOTICE = '아직 준비 중입니다';
@@ -39,7 +41,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = 'd47a2b9e';
+const ASSET_VER = 'e6a1c4f9';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -52,9 +54,13 @@ const OPENING_SKIP_FADE_MS = 180;  // 탭 건너뛰기 fade-out
 let editorOn = (() => {
   let q = null;
   try { q = new URLSearchParams(location.search).get('edit'); } catch (err) { q = null; }
-  if (q === '1') { try { localStorage.setItem(EDITOR_KEY, '1'); } catch (err) { /* noop */ } return true; }
-  if (q === '0') { try { localStorage.removeItem(EDITOR_KEY); } catch (err) { /* noop */ } return false; }
-  try { return localStorage.getItem(EDITOR_KEY) === '1'; } catch (err) { return false; }
+  // 2026-12-28 수정: 편집자 모드는 오직 URL 의 ?edit=1 로만. 일반 링크(?edit 없음·?edit=0)는 예전 편집자 링크에서 남은
+  // localStorage riku-editor=1 저장값이 있어도 항상 일반 모드로 열고, 그 저장값도 여기서 지운다.
+  try {
+    if (q === '1') localStorage.setItem(EDITOR_KEY, '1');
+    else localStorage.removeItem(EDITOR_KEY);
+  } catch (err) { /* noop */ }
+  return q === '1';
 })();
 function isEditorMode() { return editorOn; }
 /* 2026-12-28 도아 님 지시: 민트 후드는 완성된 옷이라 일반 모드(편집자 모드 해제)에서도 누르면 바로 갈아입는다.
@@ -266,6 +272,13 @@ function loadState() {
 }
 
 let state = loadState();
+
+/* 2026-12-28 수정: 일반 모드에서는 완성된 옷(기본 복·민트 후드)만 입는다. 예전 편집자 모드에서 갈아입어 저장값에 남은
+   가쿠란 등 준비 중인 옷은 일반 링크로 열 때 기본 복으로 되돌린다(일반 모드에서 가쿠란이 적용되는 경로 차단). */
+if (!canWearOutfit(state.outfit)) {
+  state.outfit = 'default';
+  saveState();
+}
 
 /* 오늘 못 끝낸 할 일은 다음날로 이어짐: 날짜가 지난 미완료 할 일은 오늘 날짜로 이월 */
 function rollOverTodos() {
@@ -1825,8 +1838,12 @@ function setEditorMode(on) {
   if (!editorOn) {
     stripEditParam();
     if (ui.menuEditing) endMenuEdit(false);
-    // 드레스룸이 편집자 모드에서 막 갈아입은 상태(wardrobe-done)였다면 배포 모드의 기본 대기 상태로 돌려 둔다(옷 자체는 저장값 그대로)
-    if (ui.homePhase === 'wardrobe-done') { ui.homePhase = 'wardrobe-preview'; ui.wardrobeSel = state.outfit; ui.dressroomSel = null; }
+    // 2026-12-28 수정: 편집자 모드에서 가쿠란 등 준비 중인 옷을 입고 있었다면, 일반 모드로 돌아오는 순간 기본 복으로 되돌린다
+    // (일반 모드에서는 완성된 옷 기본 복·민트 후드만 입는다)
+    const wasLocked = !canWearOutfit(state.outfit);
+    if (wasLocked) { state.outfit = 'default'; saveState(); }
+    // 드레스룸이 편집자 모드에서 막 갈아입은 상태(wardrobe-done)였다면 배포 모드의 기본 대기 상태로 돌려 둔다
+    if (ui.homePhase === 'wardrobe-done' || wasLocked) { ui.homePhase = 'wardrobe-preview'; ui.wardrobeSel = state.outfit; ui.dressroomSel = null; }
   }
   syncEditorUI();
   applyOverlays();
@@ -3023,6 +3040,7 @@ document.addEventListener('click', (e) => {
   if (t.dataset.outfit) {
     if (t.disabled) return;
     if (ui.homePhase !== 'wardrobe-preview') return;
+    if (!canWearOutfit(t.dataset.outfit)) return;    // 일반 모드: 준비 중인 옷(가쿠란 등)은 선택조차 하지 않는다(드레스룸 핸들러가 토스트 안내)
     ui.wardrobeSel = t.dataset.outfit;
     renderWardrobe();
     return;

@@ -122,7 +122,7 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - 테스트: `work/riku-forest-web-shots3/test-runner-playwright.py` 105건 · `work/_iris-verify/verify_final.py` 30건 · `work/gakuran/verify_gakuran.py` 25건 · 훅 검증 `work/outfit-scene-hook/verify_hook.py` 7건 모두 통과.
 
 ## 2026-12-21 추가 3 — 편집자 모드 · 배포 모드 분리
-- **편집자 모드**: 주소 뒤에 `?edit=1` 을 붙여 연다(예: `https://iamgodlifegirl-svg.github.io/riku-video-test/?edit=1`). 켜지면 `localStorage['riku-editor']='1'` 에 기억해 새로고침·탭 이동에도 유지되고, `body.is-editor` 클래스가 붙는다.
+- **편집자 모드**: 주소에 `?edit=1` 을 붙여 연다(예: `https://iamgodlifegirl-svg.github.io/riku-video-test/?edit=1`). **2026-12-28(추가 20)부터 편집자 모드는 URL 의 `?edit=1` 로만 켜진다** — 일반 링크(?edit 없음)는 이전에 편집자 링크를 열었던 저장값(`localStorage['riku-editor']`)이 남아 있어도 항상 일반 모드로 열고 그 저장값을 지운다(새로고침해도 편집자 링크는 주소에 `?edit=1` 이 남아 그대로 유지된다). 켜지면 `localStorage['riku-editor']='1'` 도 기록하고 `body.is-editor` 클래스가 붙는다.
   - 편집자 모드에서만: 드레스룸 옷 카드를 탭하면 그 옷으로 실제로 갈아입고(`state.outfit` 저장·토스트·말풍선), 브리핑 메뉴 왼쪽 위 **연필(메뉴 글자 편집)** 버튼이 보인다.
   - 헤더 오른쪽 위 **편집자 모드 해제** 버튼(`#editorOff`)을 누르면 저장값과 URL 의 `edit` 값을 지우고 배포 모드로 돌아간다. `?edit=0` 으로 열어도 꺼진다.
 - **배포 모드(일반 링크, 플래그 없음)**: 드레스룸·옷 카드·돌아가기/갈아입기 버튼은 그대로 보이지만, 옷 카드나 `갈아입기` 를 눌러도 옷이 바뀌지 않고 토스트 **"아직 준비 중입니다"** 만 2.4초 뜬다(선택 테두리·저장·말풍선·축하 효과 없음). 연필 편집 버튼과 편집자 모드 해제 버튼은 숨겨진다.
@@ -301,3 +301,15 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - **캐시 버스터 `d47a2b9e`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`.
 - 바뀐 파일: `app.js`, `index.html`, `styles.css`, `README.md`.
 - 테스트(로컬 390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-star-verify/verify_star_gap_mint.py` 41/41 PASS — 별 토글 마크업·색·크기(확대 실측 23.0×22.3px)·4탭 접기/펼치기/새로고침 유지, 일반 모드 민트 후드 갈아입기·가쿠란 차단·기본 복 복귀·새로고침 유지·편집자 모드 가쿠란 유지, 메인/홈 3장면/드레스룸/운동/공부/오프닝/메인 dpr3 확대에서 테두리 안쪽 빈틈(#E8DFC8) 0픽셀. 스크린샷 `work/riku-star-verify/shots/local/`. 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.
+
+## 2026-12-28 추가 20 — 일반 모드 가쿠란 차단 보강(원인 수정) · 오프닝 중 연필·별 버튼 숨김
+도아 님이 일반 링크에서 가쿠란을 눌렀을 때 `가쿠란으로 갈아입었어요` 토스트가 뜨고 실제로 갈아입혀진 문제를 고쳤다.
+
+- **원인 1 — 편집자 모드 저장값이 일반 링크까지 편집자 모드로 열었음**: 예전에는 `?edit=1` 로 한 번 열면 `localStorage['riku-editor']='1'` 이 남아, `?edit` 이 없는 일반 링크(`?v=d47a2b9e`)도 `editorOn=true`(편집자 모드)로 열렸다. 같은 메시지로 받은 편집자 링크(`?edit=1&v=…`)를 한 번이라도 열면 그 뒤 일반 링크에서 가쿠란이 갈아입혀졌다.
+  - 수정: `editorOn` 을 URL 의 `?edit=1` 로만 켠다. `?edit` 이 없는 일반 링크·`?edit=0` 은 항상 일반 모드로 열고 남아 있던 `localStorage['riku-editor']` 저장값을 지운다(새로고침해도 편집자 링크는 주소에 `?edit=1` 이 남아 유지됨). `[편집자 모드 해제]` 버튼은 그대로 저장값과 URL 의 `edit` 값을 지운다.
+- **원인 2 — 편집자 모드에서 입었던 가쿠란이 저장값(`state.outfit='gakuran'`)에 남아 일반 링크에서도 입혀짐**: 일반 모드로 열 때 `state.outfit` 이 기본 복·민트 후드가 아니면 `default` 로 되돌리고 저장한다. 편집자 모드에서 `[편집자 모드 해제]` 를 눌러 일반 모드로 돌아오는 순간에도 같게 기본 복으로 되돌린다.
+- **원인 3 — `[data-outfit]` 위임 클릭 핸들러가 권한 확인 없이 `ui.wardrobeSel` 에 가쿠란을 넣었음**: `canWearOutfit()` 확인을 추가해 일반 모드에서는 가쿠란을 선택조차 하지 않게 했다. 카드 클릭(`.dr-outfit` → `changeOutfit({fromCard:true})`)·`[갈아입기]` 버튼(`changeOutfit()`) 모두 `changeOutfit()` 첫 줄에서 다시 `canWearOutfit()` 을 확인하므로 일반 모드에서는 어느 경로로도 옷이 바뀌지 않고 `아직 준비 중입니다` 토스트만 뜬다. 일반 모드에서 갈아입을 수 있는 옷은 기본 복(`default`)·민트 후드(`mint`)뿐이다.
+- **오프닝 영상 재생 중 연필·별 버튼 숨김**: `body.is-opening` 일 때 `.tabs`(나뭇잎 줄)와 `.panels`·`.foot` 은 이미 `display:none` 이었지만, `.tabs` 밖에 있는 탭 이름 연필 버튼(`#tabEdit`, `.tab-edit`)과 접기/펼치기 별 버튼(`#panelsToggle`, `.panels-toggle-row`)이 남아 있었다. `body.is-opening .tab-edit, body.is-opening .tab-edit-fields, body.is-opening .panels-toggle-row { display:none !important; }` 를 추가해 오프닝 중에는 함께 숨긴다.
+- **캐시 버스터 `e6a1c4f9`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`.
+- 바뀐 파일: `app.js`, `styles.css`, `index.html`, `README.md`.
+- 테스트(로컬 390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-gakuran-verify/verify_gakuran_lock.py` — 결과는 아래 실행 기록 참고. 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.

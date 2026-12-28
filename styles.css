@@ -1930,6 +1930,11 @@ button.ex-status.is-done { color: var(--green-dark); text-shadow: 0 1px 0 rgba(2
 body.is-opening .tabs,
 body.is-opening .panels,
 body.is-opening .foot { display: none; }
+/* 2026-12-28 도아 님 지시: 오프닝 영상 재생 중에는 .tabs 밖에 있는 연필(탭 이름 수정 #tabEdit)과
+   별 토글(#panelsToggle, .panels-toggle-row)도 함께 숨긴다 */
+body.is-opening .tab-edit,
+body.is-opening .tab-edit-fields,
+body.is-opening .panels-toggle-row { display: none !important; }
 body.opening-reveal .tabs,
 body.opening-reveal .panels,
 body.opening-reveal .foot { animation: openingBelowIn 0.42s ease both; }
