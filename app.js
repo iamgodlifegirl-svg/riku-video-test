@@ -41,7 +41,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = '9b7e4d2c';
+const ASSET_VER = 'f5e18a06';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -109,7 +109,7 @@ const CLIPS = {
   '08': { file: '08_house_celebrate.mp4' },
   '09': { file: '09_house_enter.mp4' },
   '10': { file: '10_house-interior_idle.mp4', startAt: 0.12, v: ASSET_VER },
-  '11': { file: '11_house_exit.mp4' },
+  '11': { file: '11_house_exit.mp4' },   // 민트 버전 11_house_exit_mint.mp4 (outfits.mint 등재)
   '12': { file: '12_exercise_loop.mp4' },
   '13': { file: '13_exercise_ask.mp4' },
   '14': { file: '14_dialogue_kuri-talk.mp4' },
@@ -1539,9 +1539,10 @@ function chromaLoop(ts) {
      그러면 그 클립은 media/NN_…_<옷이름>.mp4 로 재생한다(옷 이름: basic · mint · gakuran, 나중에 red-raglan).
    · 적어 둔 파일이 실제로 없어 영상 오류가 나면 원래 클립(media/NN_….mp4)으로 조용히 폴백한다.
    · 포스터가 있는 클립(03t)은 포스터도 media/NN_…_<옷이름>-poster.jpg 로 바꿔 쓴다(없으면 원래 포스터).
-   · 지금은 outfits.mint 에 아잉(민트) 날개옷 세트가 적혀 있다(11·18 은 아직 없어 기본 클립으로 폴백).
+   · 지금은 outfits.mint 에 아잉(민트) 날개옷 세트가 적혀 있다(18 만 아직 미제작이라 기본 클립으로 폴백).
      2026-12-28: 10_house-interior_idle_mint.mp4(민트 홈 실내) 추가, 20_wardrobe_done.mp4 는 기본형 클립으로 교체되면서
      기존 민트 옷장 클립을 20_wardrobe_done_mint.mp4 로 남겨 outfits.mint 에 등재(민트 옷장 미리보기 배경 유지).
+     2026-12-28: 11_house_exit_mint.mp4(민트 홈 나오기, 1280×720·24fps·111프레임·4.625초) 추가 — outfits.mint 에 11_house_exit.mp4 등재.
    · 2026-12-28: 아침인사(아침 방송 01u = 01_broadcast-unified.mp4)는 착장별로 만들지 않고 **항상 기본형 1종으로 고정**한다.
      민트 아침인사(_mint)는 눈 합성의 구조적 한계로 여기서 종료되었고, 앞으로 새 옷(가쿠란·빨간 래글런 등)을 추가해도
      방송 영상은 옷 버전을 쓰지 않는다(OUTFIT_SCENE_BASE_ONLY). 홈 실내·외출·옷장 등 다른 장면은 그대로 착장별 영상 유지. */
