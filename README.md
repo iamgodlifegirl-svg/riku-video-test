@@ -314,15 +314,18 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - 바뀐 파일: `app.js`, `styles.css`, `index.html`, `README.md`.
 - 테스트(390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-gakuran-verify/verify_gakuran_lock.py` 로컬 27/27 PASS · 라이브(`?v=e6a1c4f9`) 27/27 PASS — 일반 링크 가쿠란 카드/`[갈아입기]`/`changeOutfit()` 직접 호출 모두 `아직 준비 중입니다`만 뜨고 옷 유지, `riku-editor=1`+`outfit=gakuran` 저장값이 남은 일반 링크도 일반 모드·기본 복으로 정리, 편집자 링크를 먼저 연 뒤 같은 브라우저에서 일반 링크로 가도 차단, 편집자 모드 가쿠란 갈아입기·편집자 모드 해제 시 기본 복 복귀, 일반 모드 민트/기본 복 전환·새로고침 유지, 오프닝 재생 중 연필·별 버튼 숨김(일반·편집자 모두)과 오프닝 끝난 뒤 복귀. 기존 검증 `work/riku-star-verify/verify_star_gap_mint.py` 라이브 41/41 PASS. 스크린샷 `work/riku-gakuran-verify/shots/local/`·`shots/live/`. 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.
 
-## 2026-12-28 추가 21 — 🎵 BGM·효과음 입히기 + 사운드 버튼(음량 조절 · 음소거)
+## 2026-12-28 추가 21 — 🎵 BGM·효과음 입히기 + 사운드 버튼(음량 조절 · 음소거 · 배경음악 선택)
 도아 님이 고르신 다음 단계(**BGM·효과음 먼저 앱에 입히기**)와 추가 요청(**BGM 음량 조절 + 음소거 버튼**, **왼쪽 위 스피커 버튼 → 눌러서 음량 조절 탭 열기 → 다시 누르면 닫히며 저장**)을 반영했다.
+같은 날 도아 님이 완성한 **`NCT WISH Ode to Love`** 도 바로 추가해 달라고 하셔서, 음량 조절 탭 안에 **배경음악 선택 목록(🎲 랜덤 · NCT WISH STEADY · NCT WISH Ode to Love)** 을 함께 넣었다(랜덤은 곡이 끝날 때마다 등록된 곡 중 다른 곡을 골라 이어 재생, 첫 재생도 랜덤).
 
-- **BGM `NCT WISH STEADY` (`media/audio/bgm/nct-wish-steady.m4a`)**
-  - 원본 `downloads/NCT WISH STEADY.m4a`(44.1kHz 스테레오 AAC 199k · 2분 57.7초)를 웹용 **128k AAC m4a + faststart**(2.9MB)로 변환해 넣었다. 표시 이름은 `NCT WISH STEADY`.
-  - `BGM_TRACKS` 배열(앞으로 `NCT WISH Ode to Love` 등을 여기에 추가) + `DEFAULT_BGM_ID` 로 구성했고, 트랙이 2개 이상이면 음량 조절 탭에 트랙 선택 버튼(`.sp-track-btn`)이 자동으로 나온다. `setBgmTrack(id)` 로 전환한다.
-  - 루프 재생(`<audio loop>`) · 기본 음량 **30%**(`BGM_DEFAULT_VOLUME = 30`, 영상·효과음을 덮지 않는 은은한 볼륨).
+- **BGM 2곡 — `NCT WISH STEADY` · `NCT WISH Ode to Love` (`media/audio/bgm/`)**
+  - `nct-wish-steady.m4a` ← `downloads/NCT WISH STEADY.m4a`(44.1kHz 스테레오 AAC 199k · 2분 57.7초)를 웹용 **128k AAC m4a + faststart**(2.9MB)로 변환.
+  - `nct-wish-ode-to-love.m4a` ← `downloads/NCT WISH Ode to Love.m4a`(AAC 200k · 3분 15.3초)를 같은 **128k AAC m4a + faststart**(3.1MB)로 변환.
+  - `BGM_TRACKS = [{ id:'steady', title:'NCT WISH STEADY', file }, { id:'ode', title:'NCT WISH Ode to Love', file }]` — 곡이 더 늘면 여기에만 추가하면 선택 목록·랜덤 추첨에 자동으로 들어간다. 선택 항목은 `BGM_OPTIONS`(`random` 🎲 랜덤 + 곡별).
+  - **배경음악 모드 (`audioSet.bgmTrack`, 기본 `random`)** — `random`: 첫 재생부터 등록된 곡 중 랜덤, 곡이 끝나면(`ended`) 직전 곡을 뺀 다른 곡을 랜덤으로 골라 바로 이어 재생(`<audio loop=false>`). `steady` / `ode`: 그 곡만 루프 재생(`<audio loop=true>`). 선택하는 즉시 `setBgmTrack()` 이 `src` 를 바꿔 끊김 없이 새 곡을 재생한다.
+  - 기본 음량 **30%**(`BGM_DEFAULT_VOLUME = 30`, 영상·효과음을 덮지 않는 은은한 볼륨).
 - **Web Audio API 믹싱 (iPhone Safari `<audio>.volume` 읽기 전용 대응)**
-  - BGM: `<audio>` → `MediaElementAudioSourceNode` → `bgmGain` → `master` → `destination`.
+  - BGM: `<audio>` → `MediaElementAudioSourceNode` → `bgmGain` → `master` → `destination` (STEADY·Ode to Love 두 곡 모두 같은 파이프라인).
   - 효과음: 첫 로드 때 `fetch` + `decodeAudioData` 로 6종을 미리 받아 두고 `AudioBufferSourceNode` → (효과음별 볼륨 GainNode) → `sfxGain` → `master` 로 재생한다(지연 적은 프리로드 풀).
   - 음량·음소거는 모두 `GainNode.gain` 으로 조절한다 — 슬라이더를 움직이는 대로 `setTargetAtTime` 으로 실시간 반영된다.
   - **첫 사용자 터치 unlock**: `pointerdown`·`touchstart`·`keydown`·`click`(capture) 에서 `AudioContext.resume()` + BGM `play()`. 오프닝 영상 중에는 BGM 을 시작하지 않고, 오프닝이 끝나거나 건너뛸 때 BGM 을 시작한다. 첫 터치 직후 `resume()` 을 기다리는 동안 들어온 효과음(그 터치가 누른 버튼)은 `pendingSfx` 에 잠깐 모았다가 이어서 재생한다.
@@ -330,7 +333,7 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - **사운드 버튼(상단 로고 줄 왼쪽 위) · 음량 조절 탭**
   - 크림(#FFFDF6)·브라운(#6B5638)·초록(#6FBF68) 톤의 38×38 원형 스피커 버튼 `#soundBtn` — `.topbar` 왼쪽 위에 절대 배치라 로고·스테이지·나뭇잎 탭 등 컨펌 디자인을 가리지 않는다(390px 실측: 버튼 9,16~47,54 / 로고 94,12~296,135 겹침 없음). 오프닝 중에는 `body.is-opening .sound-ctl { display:none }` 로 함께 숨긴다.
   - **스피커 버튼 누르기 → 음량 조절 탭(`#soundPop`) 열림**, **다시 누르기 → 닫히면서 저장**(탭 바깥을 눌러도 닫히며 저장). 슬라이더를 움직일 때도 즉시 저장·반영된다.
-  - 탭 내용: 현재 트랙(`♫ NCT WISH STEADY`) · **BGM 음량 슬라이더 0~100% + % 표시** · **음소거 토글**(`#muteBtn`, 누르면 BGM·효과음 모두 0, 라벨 `음소거 ↔ 음소거됨`, 아이콘 🔊↔🔇, 스피커 버튼도 음소거 아이콘 `is-quiet`) · **효과음 토글**(`#sfxBtn`, 꺼짐/켜짐).
+  - 탭 내용: 지금 재생 중인 곡(`#soundTrack`, `♫ NCT WISH …`) · **배경음악 선택 목록**(`#soundTracks` — `🎲 랜덤` · `NCT WISH STEADY` · `NCT WISH Ode to Love`, 고른 항목만 초록 `is-on`/`aria-pressed=true`, 목록이 두 줄로 접혀도 탭 안에 들어감) · **BGM 음량 슬라이더 0~100% + % 표시** · **음소거 토글**(`#muteBtn`, 누르면 BGM·효과음 모두 0, 라벨 `음소거 ↔ 음소거됨`, 아이콘 🔊↔🔇, 스피커 버튼도 음소거 아이콘 `is-quiet`) · **효과음 토글**(`#sfxBtn`, 꺼짐/켜짐).
 - **효과음 매핑 (`media/audio/sfx/` — 원본 `work/riku-sound/` 는 그대로 보존)**
   - `btn.wav` ← `btn_clean.wav` 그대로: 나뭇잎 4탭 전환, 일반 버튼(수정/삭제/저장/돌아가기/건너뛰기 등), 별 토글(`#panelsToggle`), 브리핑 메뉴 버튼, 탭 이름 연필 편집 버튼 등 (문서 클릭 위임으로 `<button>` 공통 적용, 말풍선·핫스팟·나뭇잎 체크박스·사운드 설정 버튼은 제외).
   - `ding.wav` ← `ding_clean_v2.wav`(앞 멜로디를 걷어낸 더 깔끔한 쪽): 오늘의 할 일·일정·공부 체크 완료, 운동 체크 완료(첫 타격).
@@ -339,6 +342,6 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
   - `flower.m4a` ← `flower.wav`(앞 무음 컷 + 피크 0.85 보정): 오늘의 할 일 전부 완료 축하(`playCelebrate`).
   - `sinbaram.m4a` ← `sinbaram.wav`(피크 0.85 보정): 운동 완료(`exerciseDone`), 공부 전부 완료.
   - 긴 리액션(flower·sinbaram·shabang)은 한 채널(`audio.big`)만 써서 새 리액션이 오면 앞의 것을 짧게 페이드아웃한다. 원본 녹음 중 `shabang`(피크 -30.7dB)·`flower`(-24.3dB)·`sinbaram`(-19.2dB)은 너무 작아서 웹용 사본을 피크 0.85 로 보정했다(빌드 스크립트 `work/riku-audio-build/build_sfx.py`).
-- **캐시 버스터 `b4e7d2a9`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`(BGM·효과음 URL 에도 `?v=` 부착).
-- 바뀐 파일: `app.js`, `styles.css`, `index.html`, `README.md`, `media/audio/**`(새 폴더).
-- 테스트(390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-audio-verify/verify_audio.py` 로컬 78/78 PASS — 오프닝 중 버튼 숨김·터치 전 suspended/BGM 정지, 효과음 6종 프리로드, 첫 터치(오프닝 건너뛰기) unlock·BGM loop 재생·기본 gain 0.30, 스피커 버튼 위치/크기/로고 비겹침, 탭 열기/닫기(저장)/바깥 터치 닫기, 슬라이더 실시간 gain 반영·키보드 조작·localStorage 저장, 음소거(aria·gain 0·저장·아이콘)·효과음 토글, 새로고침 뒤 저장값 복원·첫 터치 unlock, 효과음 매핑(btn·ding·talk 쿨다운·sinbaram·flower·shabang), 콘솔/404 오류 0, iPad 820×1180 레이아웃, 편집자 모드. 회귀 `work/riku-star-verify/verify_star_gap_mint.py` 41/41 · `work/riku-gakuran-verify/verify_gakuran_lock.py` 27/27 PASS. 스크린샷 `work/riku-audio-verify/shots/local/`. 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.
+- **캐시 버스터 `c5f8a3d1`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`(BGM 2곡·효과음 URL 에도 `?v=` 부착).
+- 바뀐 파일: `app.js`, `styles.css`, `index.html`, `README.md`, `media/audio/**`(새 폴더 — `bgm/nct-wish-steady.m4a`, `bgm/nct-wish-ode-to-love.m4a`, `sfx/` 6종).
+- 테스트(390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-audio-verify/verify_audio.py` 로컬 105/105 PASS · 라이브(`?v=c5f8a3d1`) 105/105 PASS — 오프닝 중 버튼 숨김·터치 전 suspended/BGM 정지, 효과음 6종 프리로드, 첫 터치(오프닝 건너뛰기) unlock·기본 랜덤 모드 BGM 재생·기본 gain 0.30, 스피커 버튼 위치/크기/로고 비겹침, 탭 열기/닫기(저장)/바깥 터치 닫기, 슬라이더 실시간 gain 반영·키보드 조작·localStorage 저장, 음소거(aria·gain 0·저장·아이콘)·효과음 토글, 새로고침 뒤 저장값 복원·첫 터치 unlock, **배경음악 선택(STEADY↔Ode↔랜덤 즉시 전환·loop·랜덤은 곡이 끝나면 다른 곡으로 자동 전환·헤더 표시 갱신·선택값 저장 및 새로고침 유지)**, 효과음 매핑(btn·ding·talk 쿨다운·sinbaram·flower·shabang), 콘솔/404 오류 0, iPad 820×1180 레이아웃, 편집자 모드. 회귀 `work/riku-star-verify/verify_star_gap_mint.py` 41/41 · `work/riku-gakuran-verify/verify_gakuran_lock.py` 27/27 PASS. 스크린샷 `work/riku-audio-verify/shots/local/`·`shots/live/`. 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.

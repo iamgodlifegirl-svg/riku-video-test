@@ -41,7 +41,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = 'b4e7d2a9';
+const ASSET_VER = 'c5f8a3d1';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -466,9 +466,15 @@ const AUDIO_KEY = 'riku-audio/v1';
 /* BGM 트랙 목록 — 곡이 늘면 여기에 추가한다(표시 이름은 title). */
 const BGM_TRACKS = [
   { id: 'steady', title: 'NCT WISH STEADY', file: 'media/audio/bgm/nct-wish-steady.m4a' },
-  /* 예: { id: 'ode-to-love', title: 'NCT WISH Ode to Love', file: 'media/audio/bgm/nct-wish-ode-to-love.m4a' } */
+  { id: 'ode', title: 'NCT WISH Ode to Love', file: 'media/audio/bgm/nct-wish-ode-to-love.m4a' },
 ];
-const DEFAULT_BGM_ID = 'steady';
+const BGM_RANDOM_ID = 'random';
+/* 배경음악 선택 목록(음량 조절 탭 안) — 랜덤(곡이 끝날 때마다 랜덤으로 다음 곡) + 곡별 고정(루프) */
+const BGM_OPTIONS = [
+  { id: BGM_RANDOM_ID, title: '🎲 랜덤' },
+  ...BGM_TRACKS.map((t) => ({ id: t.id, title: t.title })),
+];
+const DEFAULT_BGM_ID = BGM_RANDOM_ID;
 const BGM_DEFAULT_VOLUME = 30;   // 0~100 — 기본 30%. 영상·효과음을 덮지 않는 은은한 볼륨
 const SFX_MASTER = 0.9;
 /* 효과음 정의 — src: 웹용 자산(media/audio/sfx, 원본은 work/riku-sound 보존) · gain: 재생 볼륨 */
@@ -498,7 +504,7 @@ function loadAudioSettings() {
     s.bgmVolume = Number.isFinite(vol) ? Math.max(0, Math.min(100, Math.round(vol))) : BGM_DEFAULT_VOLUME;
     s.muted = o.muted === true;
     s.sfx = o.sfx !== false;
-    if (BGM_TRACKS.some((t) => t.id === o.bgmTrack)) s.bgmTrack = o.bgmTrack;
+    if (BGM_OPTIONS.some((opt) => opt.id === o.bgmTrack)) s.bgmTrack = o.bgmTrack;
   } catch (err) { /* 저장값을 읽지 못하면 기본값 */ }
   return s;
 }
@@ -513,7 +519,7 @@ const audio = {
   unlocked: false, sfxLoading: false,
   bufs: {}, lastPlay: {}, lastTalkAt: -1e9, voiceSrc: null, voiceGain: null, voicePhrase: -1,
   big: null,                                // flower·sinbaram·shabang 같은 긴 리액션은 하나만 (새 리액션이 오면 앞의 것을 페이드아웃)
-  bgmEl: null, bgmNode: null, bgmStarted: false,
+  bgmEl: null, bgmNode: null, bgmStarted: false, curTrackId: null,
   settings: audioSet,
 };
 window.__rikuAudio = audio;                 // 검증용(헤드리스 테스트에서 GainNode·currentTime 확인)
@@ -521,6 +527,17 @@ window.__rikuAudio = audio;                 // 검증용(헤드리스 테스트�
 function assetUrl(path) { return `${path}?v=${ASSET_VER}`; }
 function bgmTrackOf(id) { return BGM_TRACKS.find((t) => t.id === id) || BGM_TRACKS[0]; }
 function bgmSrcOf(id) { const tr = bgmTrackOf(id); return tr ? assetUrl(tr.file) : ''; }
+/* 선택된 배경음악 모드: 'random' 또는 곡 id */
+function bgmModeId() { const m = audioSet.bgmTrack; return BGM_OPTIONS.some((o) => o.id === m) ? m : DEFAULT_BGM_ID; }
+/* 랜덤 모드의 다음 곡 — 곡이 여러 개면 직전 곡(excludeId)은 빼고 고른다 */
+function pickRandomTrack(excludeId) {
+  const list = (BGM_TRACKS.length > 1 && excludeId) ? BGM_TRACKS.filter((t) => t.id !== excludeId) : BGM_TRACKS;
+  return list[Math.floor(Math.random() * list.length)] || BGM_TRACKS[0];
+}
+function initialTrackForMode() {
+  const mode = bgmModeId();
+  return mode === BGM_RANDOM_ID ? pickRandomTrack(null).id : mode;   // 첫 재생도 랜덤
+}
 function bgmGainTarget() { return audioSet.muted ? 0 : Math.max(0, Math.min(100, audioSet.bgmVolume)) / 100; }
 function sfxGainTarget() { return (audioSet.muted || !audioSet.sfx) ? 0 : SFX_MASTER; }
 
@@ -569,15 +586,27 @@ function ensureAudio() {
     audio.sfxGain.connect(audio.master);
     const el = new Audio();
     el.preload = 'auto';
-    el.loop = true;
+    el.loop = bgmModeId() !== BGM_RANDOM_ID;   // 고정 곡 모드는 루프, 랜덤 모드는 ended 때 다음 곡으로
     el.setAttribute('playsinline', '');
     el.setAttribute('webkit-playsinline', '');
-    el.src = bgmSrcOf(audioSet.bgmTrack);
+    audio.curTrackId = initialTrackForMode();
+    el.src = bgmSrcOf(audio.curTrackId);
     try {
       audio.bgmNode = ctx.createMediaElementSource(el);   // iOS Safari: GainNode 로 음량 조절
       audio.bgmNode.connect(audio.bgmGain);
     } catch (err) { audio.bgmNode = null; }
     el.addEventListener('error', () => { console.warn('[riku-forest] BGM 파일을 불러오지 못했어요:', el.src); });
+    /* 랜덤 모드: 곡이 끝나면 등록된 곡 중(직전 곡 제외) 랜덤으로 골라 바로 이어서 재생 */
+    el.addEventListener('ended', () => {
+      if (bgmModeId() !== BGM_RANDOM_ID) { startBgmIfReady(); return; }   // (고정 곡은 loop=true 라 보통 안 옴)
+      const next = pickRandomTrack(audio.curTrackId);
+      audio.curTrackId = next.id;
+      audio.bgmStarted = false;
+      el.src = bgmSrcOf(next.id);
+      try { el.load(); } catch (err) { /* noop */ }
+      startBgmIfReady();
+      renderSoundUI();
+    });
     audio.bgmEl = el;
     loadSfxBuffers();
   } catch (err) {
@@ -732,9 +761,8 @@ function playTalkVoice() {
 /* ── 사운드 버튼 · 음량 조절 탭 UI ── */
 function renderSoundTracks() {
   if (!soundTracks) return;
-  if (BGM_TRACKS.length <= 1) { soundTracks.hidden = true; soundTracks.innerHTML = ''; return; }
-  soundTracks.hidden = false;
-  soundTracks.innerHTML = BGM_TRACKS.map((t) => `<button type="button" class="sp-track-btn ${t.id === audioSet.bgmTrack ? 'is-on' : ''}" data-bgm-track="${esc(t.id)}" aria-pressed="${t.id === audioSet.bgmTrack}">${esc(t.title)}</button>`).join('');
+  const mode = bgmModeId();
+  soundTracks.innerHTML = BGM_OPTIONS.map((o) => `<button type="button" class="sp-track-btn ${o.id === mode ? 'is-on' : ''}" data-bgm-track="${esc(o.id)}" aria-pressed="${o.id === mode}">${esc(o.title)}</button>`).join('');
 }
 
 function renderSoundUI() {
@@ -761,7 +789,7 @@ function renderSoundUI() {
     const lbl = sfxBtn.querySelector('.sp-tog-label');
     if (lbl) lbl.textContent = audioSet.sfx ? '효과음 켜짐' : '효과음 꺼짐';
   }
-  if (soundTrack) { const tr = bgmTrackOf(audioSet.bgmTrack); soundTrack.textContent = `♫ ${tr.title}`; }
+  if (soundTrack) { const tr = bgmTrackOf(audio.curTrackId || initialTrackForMode()); soundTrack.textContent = `♫ ${tr.title}`; }
 }
 
 function setSoundPopOpen(open) {
@@ -771,17 +799,27 @@ function setSoundPopOpen(open) {
   soundBtn.setAttribute('aria-expanded', String(open));
 }
 
-/* BGM 트랙 바꾸기 (트랙이 늘었을 때 팝오버의 트랙 버튼에서 호출) */
+/* 배경음악 선택(랜덤 / STEADY / Ode to Love) — 고르는 즉시 끊김 없이 그 곡으로 바꾸고 저장한다 */
 function setBgmTrack(id) {
-  const tr = bgmTrackOf(id);
-  if (!tr) return;
-  audioSet.bgmTrack = tr.id;
+  const mode = BGM_OPTIONS.some((o) => o.id === id) ? id : null;
+  if (!mode) return;
+  if (mode === bgmModeId() && audio.bgmEl) { renderSoundTracks(); renderSoundUI(); return; }
+  audioSet.bgmTrack = mode;
   saveAudioSettings();
-  if (audio.bgmEl) {
-    audio.bgmStarted = false;
-    audio.bgmEl.src = bgmSrcOf(tr.id);
-    try { audio.bgmEl.load(); } catch (err) { /* noop */ }
-    startBgmIfReady();
+  const el = audio.bgmEl;
+  if (el) {
+    el.loop = (mode !== BGM_RANDOM_ID);            // 고정 곡 = 루프 재생
+    const nextId = (mode === BGM_RANDOM_ID) ? pickRandomTrack(audio.curTrackId).id : mode;
+    const same = (audio.curTrackId === nextId) && (el.getAttribute('src') === bgmSrcOf(nextId));
+    if (!same) {
+      audio.curTrackId = nextId;
+      audio.bgmStarted = false;
+      el.src = bgmSrcOf(nextId);
+      try { el.load(); } catch (err) { /* noop */ }
+    }
+    if (audio.unlocked && audio.ctx && audio.ctx.state === 'running' && !openingActive) startBgmIfReady();
+  } else {
+    audio.curTrackId = (mode === BGM_RANDOM_ID) ? pickRandomTrack(null).id : mode;
   }
   renderSoundTracks();
   renderSoundUI();
