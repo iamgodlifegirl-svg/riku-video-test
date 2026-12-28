@@ -41,7 +41,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = 'c5f8a3d1';
+const ASSET_VER = 'f4c2a9e7';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -1533,8 +1533,13 @@ function chromaLoop(ts) {
    · 포스터가 있는 클립(03t)은 포스터도 media/NN_…_<옷이름>-poster.jpg 로 바꿔 쓴다(없으면 원래 포스터).
    · 지금은 outfits.mint 에 아잉(민트) 날개옷 세트가 적혀 있다(11·18 은 아직 없어 기본 클립으로 폴백).
      2026-12-28: 10_house-interior_idle_mint.mp4(민트 홈 실내) 추가, 20_wardrobe_done.mp4 는 기본형 클립으로 교체되면서
-     기존 민트 옷장 클립을 20_wardrobe_done_mint.mp4 로 남겨 outfits.mint 에 등재(민트 옷장 미리보기 배경 유지). */
+     기존 민트 옷장 클립을 20_wardrobe_done_mint.mp4 로 남겨 outfits.mint 에 등재(민트 옷장 미리보기 배경 유지).
+   · 2026-12-28: 아침인사(아침 방송 01u = 01_broadcast-unified.mp4)는 착장별로 만들지 않고 **항상 기본형 1종으로 고정**한다.
+     민트 아침인사(_mint)는 눈 합성의 구조적 한계로 여기서 종료되었고, 앞으로 새 옷(가쿠란·빨간 래글런 등)을 추가해도
+     방송 영상은 옷 버전을 쓰지 않는다(OUTFIT_SCENE_BASE_ONLY). 홈 실내·외출·옷장 등 다른 장면은 그대로 착장별 영상 유지. */
 const OUTFIT_SCENE_TAG = { default: 'basic', mint: 'mint', gakuran: 'gakuran', 'red-raglan': 'red-raglan' };
+/* 착장별 영상을 만들지 않고 항상 기본형(media/<파일명>) 하나로 고정하는 클립 — 아침인사(아침 방송) */
+const OUTFIT_SCENE_BASE_ONLY = new Set(['01_broadcast-unified.mp4']);
 const OUTFIT_SCENE_MANIFEST = `media/scene-outfits.json?v=${ASSET_VER}`;
 let outfitSceneOutfits = {};          // { mint: ['18_....mp4', ...], ... }
 let outfitSceneManifestAsked = false;
@@ -1543,6 +1548,7 @@ let currentClip = null;
 let currentClipNativeLoop = false;
 function outfitSceneTag() { return OUTFIT_SCENE_TAG[state.outfit] || 'basic'; }
 function hasOutfitScene(clip) {
+  if (!clip || OUTFIT_SCENE_BASE_ONLY.has(clip.file)) return false;   // 아침인사(방송)는 어느 옷을 입어도 기본형 1종
   const list = outfitSceneOutfits[outfitSceneTag()];
   return Array.isArray(list) && list.indexOf(clip.file) >= 0;
 }
