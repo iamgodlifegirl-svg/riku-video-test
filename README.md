@@ -282,3 +282,22 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - **캐시 버스터 `7c4e2a91`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`.
 - 바뀐 파일: `app.js`, `index.html`, `styles.css`, `README.md`.
 - 테스트(로컬 390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-tab-verify/verify_tabs.py` 110/110 PASS (스크린샷 `work/riku-tab-verify/shots/local/`). 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.
+
+## 2026-12-28 추가 19 — 별 토글 교체 · 일반 모드 민트 후드 갈아입기 · 영상 프레임 빈틈 제거
+도아 님 선택·지시 3건을 반영했다. (추가 18의 위츄 날개+별+날개 토글은 아래 2D 별 버튼으로 교체)
+
+- **접기/펼치기 토글을 2D 코코아 브라운 별로 교체**: `#panelsToggle` 안의 기존 위츄 SVG(날개+별+날개·그라데이션·반짝별)를 삭제하고, 단일 `<path>` 의 2D 플랫 5각 별 SVG(`.toggle-star`, `viewBox="0 0 50 50"`, 25×25px, 시각 크기 약 23px)로 바꿨다.
+  - 색은 도아 님이 고른 3번 코코아 브라운 `#A89272`(fill·stroke 동일). 입체감·그라데이션·그림자·테두리 박스 없음. 모서리는 `stroke-linejoin="round"`(stroke-width 5)로 살짝 둥글게 했다.
+  - 터치 영역은 기존 104×44 그대로(나뭇잎 바로 아래 중앙). 접힘 상태 피드백은 `rotate: 180deg` + `opacity: 0.72` 의 미세한 회전·투명도 변화만 두고, 누를 때 살짝 커지는 `starPop`(scale 1→1.16→1)만 유지했다(모션 최소화 설정 시 정지).
+  - 4개 탭 접기/펼치기 동작·`aria-expanded`·`state.settings.panelsCollapsed` 저장·새로고침 유지는 그대로다.
+- **일반 모드(편집자 모드 해제)에서도 민트 후드 갈아입기 허용**: `canWearOutfit(id)` 를 추가해 편집자 모드가 아니어도 `default`(기본 복)·`mint`(민트 후드) 카드는 누르면 바로 갈아입는다.
+  - 민트 후드는 완성된 옷이라 일반 링크에서도 바로 갈아입힌다. 기본 복도 함께 허용해 민트로 갈아입은 뒤 기본 복으로 되돌아올 수 있게 했다(민트에 갇히지 않음).
+  - 가쿠란처럼 아직 준비 중인 옷은 일반 모드에서 계속 `아직 준비 중입니다` 토스트만 띄우고 옷을 바꾸지 않는다. 편집자 모드(`?edit=1`)에서는 기존처럼 세 옷 모두 갈아입힌다.
+  - 일반 모드에서 민트로 갈아입으면 `state.outfit='mint'` 로 저장되어 새로고침 뒤에도 민트(배경 클립 `20_wardrobe_done_mint.mp4`, 정지 이미지 `riku-mint/front-still.png`)가 유지된다.
+- **모든 영상 프레임 테두리-영상 간 1px 빈틈 제거**:
+  - 원인: `.stage` 의 `border: 2px` 때문에 영상이 padding box 안에서만 그려지고, `aspect-ratio: 16/9` 상자에서 테두리 두께를 뺀 내용 영역의 비율이 16:9 와 달라져 `object-fit: contain` 이 좌우에 약 1.5px 여백(#E8DFC8)을 남겼다(모서리에도 틈).
+  - 수정: `.stage` 의 실제 border 를 없애고 `.stage::after`(inset 0, `border-radius: inherit`, `box-shadow: inset 0 0 0 2px var(--line-strong)`, `pointer-events: none`, `z-index: 120`)로 2px 테두리 링을 모든 스테이지 내부 레이어(영상·오프닝(100)·오버레이) 위에 덮는다. `.bg-video`·`.freeze-canvas`·`.opening-video` 는 `inset: -1px`, `width/height: calc(100% + 2px)`, `object-fit: cover` 로 스테이지 밖으로 1px 씩 넘치게(bleed) 깔아 `overflow: hidden` 과 링 아래로 감춘다.
+  - 메인·홈(집 앞·집 안·옷장)·운동·공부·드레스룸·오프닝까지 모두 같은 `.stage` 프레임을 쓰므로 한 번에 적용된다. 모바일 레티나에서도 링이 영상 위를 덮어 둥근 모서리까지 빈틈이 보이지 않는다.
+- **캐시 버스터 `d47a2b9e`**: `index.html`(`styles.css?v=`·`app.js?v=`)와 `app.js` 의 `ASSET_VER`.
+- 바뀐 파일: `app.js`, `index.html`, `styles.css`, `README.md`.
+- 테스트(로컬 390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-star-verify/verify_star_gap_mint.py` 41/41 PASS — 별 토글 마크업·색·크기(확대 실측 23.0×22.3px)·4탭 접기/펼치기/새로고침 유지, 일반 모드 민트 후드 갈아입기·가쿠란 차단·기본 복 복귀·새로고침 유지·편집자 모드 가쿠란 유지, 메인/홈 3장면/드레스룸/운동/공부/오프닝/메인 dpr3 확대에서 테두리 안쪽 빈틈(#E8DFC8) 0픽셀. 스크린샷 `work/riku-star-verify/shots/local/`. 실제 iPhone Safari 실기기 확인은 헤드리스 Chromium 검증 범위 밖이다.

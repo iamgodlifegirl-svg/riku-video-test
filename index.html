@@ -8,7 +8,7 @@
   <meta name="description" content="모여봐요 리쿠의 숲 — iPhone/iPad Safari 탭 상호작용 테스트용 웹 앱 (데모 데이터)">
   <title>모여봐요 리쿠의 숲 · 탭 상호작용 테스트</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A1%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=7c4e2a91">
+  <link rel="stylesheet" href="styles.css?v=d47a2b9e">
 </head>
 <body>
 <div class="app" id="app">
@@ -170,38 +170,13 @@
     </div>
   </div>
 
-  <!-- ───────────── 하단 영역 접기/펼치기 (위츄 느낌: 작은 날개 + 별 + 날개, 테두리 없는 버튼) ───────────── -->
+  <!-- ───────────── 하단 영역 접기/펼치기 — 2D 코코아 브라운 별 버튼 (테두리 박스 없음) ─────────────
+       2026-12-28 도아 님 선택(3번): 입체감·그라데이션·그림자 없는 2D 플랫 5각 별(#A89272, 모서리 살짝 둥글게).
+       기존 위츄 날개+별+날개 SVG 는 제거했다. -->
   <div class="panels-toggle-row">
     <button class="panels-toggle" id="panelsToggle" type="button" aria-controls="panels" aria-expanded="true" aria-label="하단 영역 접기" title="하단 영역 접기">
-      <svg class="wichu" viewBox="0 0 128 52" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id="wichuWingGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#E4F5FF"/>
-            <stop offset="0.5" stop-color="#A9DCFF"/>
-            <stop offset="1" stop-color="#7FC4F2"/>
-          </linearGradient>
-          <linearGradient id="wichuStarGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#FFF4A8"/>
-            <stop offset="0.55" stop-color="#FFD54A"/>
-            <stop offset="1" stop-color="#FFAE2B"/>
-          </linearGradient>
-        </defs>
-        <g class="wichu-wing-l">
-          <path d="M55 25.5 C47 15 35 7.5 20 6 C14 5.6 11.6 8.8 14.8 11.3 C9.8 12.3 7.2 15.6 10.4 17.8 C6.3 19.2 5.4 22.4 9.4 23.8 C5.4 25.8 6.4 29.2 10.4 29 C8.4 32.2 11.4 34.8 15.6 33.2 C23 30 31 27 37 25.8 C44 24.5 50 26.6 55 27.4 Z" fill="url(#wichuWingGrad)" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
-          <path d="M44 24 C36 19.5 26 13.5 16 10.4 M47 26 C36 23 25 19.5 13 19.6 M47 28 C37 28 26 29 15 30.6" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity="0.62"/>
-        </g>
-        <g class="wichu-wing-r">
-          <g transform="translate(128 0) scale(-1 1)">
-            <path d="M55 25.5 C47 15 35 7.5 20 6 C14 5.6 11.6 8.8 14.8 11.3 C9.8 12.3 7.2 15.6 10.4 17.8 C6.3 19.2 5.4 22.4 9.4 23.8 C5.4 25.8 6.4 29.2 10.4 29 C8.4 32.2 11.4 34.8 15.6 33.2 C23 30 31 27 37 25.8 C44 24.5 50 26.6 55 27.4 Z" fill="url(#wichuWingGrad)" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
-            <path d="M44 24 C36 19.5 26 13.5 16 10.4 M47 26 C36 23 25 19.5 13 19.6 M47 28 C37 28 26 29 15 30.6" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity="0.62"/>
-          </g>
-        </g>
-        <g class="wichu-star">
-          <path d="M64 7 C66.2 17 71 21.8 81 24 C71 26.2 66.2 31 64 41 C61.8 31 57 26.2 47 24 C57 21.8 61.8 17 64 7 Z" fill="url(#wichuStarGrad)" stroke="#FFFFFF" stroke-width="1.3" stroke-linejoin="round"/>
-          <path d="M64 14.5 C64.9 19 66.6 21 70.5 22 C66.6 23 64.9 25 64 29.5 C63.1 25 61.4 23 57.5 22 C61.4 21 63.1 19 64 14.5 Z" fill="#FFFFFF" opacity="0.82"/>
-        </g>
-        <path class="wichu-spark s1" d="M103 7 C103.9 11 105.8 12.9 109.8 13.8 C105.8 14.7 103.9 16.6 103 20.6 C102.1 16.6 100.2 14.7 96.2 13.8 C100.2 12.9 102.1 11 103 7 Z" fill="#FFE27A" stroke="#FFFFFF" stroke-width="0.8"/>
-        <path class="wichu-spark s2" d="M24 37 C24.7 40 26.1 41.4 29.1 42.1 C26.1 42.8 24.7 44.2 24 47.2 C23.3 44.2 21.9 42.8 18.9 42.1 C21.9 41.4 23.3 40 24 37 Z" fill="#FFE27A" stroke="#FFFFFF" stroke-width="0.7"/>
+      <svg class="toggle-star" viewBox="0 0 50 50" aria-hidden="true" focusable="false">
+        <path d="M25 3 L31.17 16.51 L45.92 18.2 L34.99 28.24 L37.93 42.8 L25 35.5 L12.07 42.8 L15.01 28.24 L4.08 18.2 L18.83 16.51 Z" fill="#A89272" stroke="#A89272" stroke-width="5" stroke-linejoin="round"/>
       </svg>
     </button>
   </div>
@@ -361,6 +336,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=7c4e2a91"></script>
+<script src="app.js?v=d47a2b9e"></script>
 </body>
 </html>

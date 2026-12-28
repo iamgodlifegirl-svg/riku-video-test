@@ -92,6 +92,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ───────────── 게임 화면 (16:9 고정) ───────────── */
 .stage-wrap { display: block; }
 
+/* 2026-12-28 도아 님 지시: 둥근 테두리 안쪽과 영상 사이 미세 빈틈(1px gap) 제거.
+   · 테두리는 요소 border 대신 .stage::after 안쪽 링(box-shadow inset 2px)으로 그려 모든 스테이지 내부 레이어
+     (영상·오프닝·오버레이) 위를 덮는다. border 를 두면 영상은 padding box 안에서만 그려져 모서리·가장자리에 틈이 생긴다.
+   · 영상은 스테이지 박스보다 상하좌우 1px 씩 넘치게(inset: -1px, +2px, object-fit: cover) 깔아 모서리까지 빈틈없이 채운다.
+     넘친 1px 은 overflow: hidden 과 ::after 링(2px) 아래로 감춘다. */
 .stage {
   --px: 0.5px;
   position: relative;
@@ -100,18 +105,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-radius: 16px;
   overflow: hidden;
   background: #E8DFC8;
-  border: 2px solid var(--line-strong);
-  box-shadow: 0 8px 22px rgba(84, 60, 26, 0.20), inset 0 1px 0 #fff;
+  border: 0;
+  box-shadow: 0 8px 22px rgba(84, 60, 26, 0.20);
   isolation: isolate;
   touch-action: manipulation;
+}
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+  pointer-events: none;
+  z-index: 120;                 /* .opening(100) 포함 스테이지 내부 레이어 전부 위 */
 }
 
 .bg-video {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;          /* 배경은 절대 늘리거나 잘라 확대하지 않음 */
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  object-fit: cover;            /* 16:9 영상이 1px 블리드 상자에 꽉 차게 (잘림은 1px 미만) */
   background: #E8DFC8;
   display: block;
   pointer-events: none;
@@ -122,10 +136,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
    · 포인터 이벤트 없음 · hidden 이면 표시하지 않음 */
 .freeze-canvas {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  inset: -1px;                  /* #bgVideo 와 같은 1px 블리드 — 깜빡임 방지 캔버스도 테두리까지 꽉 차게 */
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  object-fit: cover;
   pointer-events: none;
   background: transparent;
 }
@@ -1037,7 +1051,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   outline: none;
 }
 
-/* ───────────── 하단 영역 접기/펼치기 — 위츄(WICHU) 느낌 날개+별+날개 버튼 (테두리 박스 없음) ───────────── */
+/* ───────────── 하단 영역 접기/펼치기 — 2D 코코아 브라운 별 버튼 (테두리 박스 없음) ─────────────
+   2026-12-28 도아 님 선택(3번): 입체감·그라데이션·그림자 없는 2D 플랫 5각 별(#A89272, 모서리 살짝 둥글게).
+   시각 크기 약 23~24px(25×25 SVG), 터치 영역은 104×44 그대로. 접힘 상태는 회전·투명도 피드백만 준다. */
 .panels-toggle-row { display: flex; justify-content: center; margin: -6px 0 -6px; }
 .panels-toggle {
   display: inline-flex; align-items: center; justify-content: center;
@@ -1046,33 +1062,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
   -webkit-appearance: none; appearance: none;
   -webkit-tap-highlight-color: transparent;
 }
-.panels-toggle .wichu {
-  width: 82px; height: 38px; display: block; overflow: visible;
-  filter: drop-shadow(0 2px 1.5px rgba(90, 130, 160, 0.30));
-  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s;
+.panels-toggle .toggle-star {
+  width: 25px; height: 25px; display: block; overflow: visible;
+  opacity: 1; rotate: 0deg; scale: 1;
+  transition: rotate 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, scale 0.16s ease;
 }
-.panels-toggle:active .wichu { transform: scale(0.92) rotate(-4deg); }
-.panels-toggle .wichu-wing-l,
-.panels-toggle .wichu-wing-r,
-.panels-toggle .wichu-star { transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
-.panels-toggle .wichu-wing-l { transform-origin: 50px 28px; }
-.panels-toggle .wichu-wing-r { transform-origin: 78px 28px; }
-.panels-toggle .wichu-star { transform-origin: 64px 24px; }
-.panels-toggle.is-collapsed .wichu-wing-l { transform: rotate(14deg) translateY(2px); }
-.panels-toggle.is-collapsed .wichu-wing-r { transform: rotate(-14deg) translateY(2px); }
-.panels-toggle.is-collapsed .wichu-star { transform: rotate(45deg) scale(0.82); }
-.panels-toggle.is-collapsed .wichu { filter: drop-shadow(0 2px 3px rgba(255, 188, 60, 0.55)); }
-.panels-toggle.is-wiggle .wichu { animation: wichuPop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) 1; }
-@keyframes wichuPop {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.14) rotate(4deg); }
-  100% { transform: scale(1); }
-}
-.panels-toggle .wichu-spark { animation: wichuTwinkle 2.2s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-.panels-toggle .wichu-spark.s2 { animation-delay: 0.8s; }
-@keyframes wichuTwinkle {
-  0% { opacity: 0.45; transform: scale(0.8) rotate(0deg); }
-  100% { opacity: 1; transform: scale(1.08) rotate(12deg); }
+.panels-toggle:active .toggle-star { scale: 0.9; }
+.panels-toggle.is-collapsed .toggle-star { rotate: 180deg; opacity: 0.72; }
+.panels-toggle.is-wiggle .toggle-star { animation: starPop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) 1; }
+@keyframes starPop {
+  0% { scale: 1; }
+  45% { scale: 1.16; }
+  100% { scale: 1; }
 }
 .panels.is-unfold { animation: panelsUnfold 0.22s ease; }
 @keyframes panelsUnfold {
@@ -1080,8 +1081,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .panels-toggle .wichu, .panels-toggle .wichu-wing-l, .panels-toggle .wichu-wing-r, .panels-toggle .wichu-star { transition: none; }
-  .panels-toggle .wichu-spark, .panels-toggle.is-wiggle .wichu { animation: none; }
+  .panels-toggle .toggle-star { transition: none; }
+  .panels-toggle.is-wiggle .toggle-star { animation: none; }
   .panels.is-unfold { animation: none; }
 }
 
@@ -1959,12 +1960,13 @@ body.is-opening .stage > *:not(#bgVideo):not(#opening) { visibility: hidden !imp
 .opening.is-leaving { opacity: 0; pointer-events: none; }
 .opening.is-skip { transition-duration: 0.18s; }
 .opening-video {
-  position: relative;
+  position: absolute;
+  inset: -1px;                  /* #bgVideo 와 같은 1px 블리드 — 오프닝도 테두리 안쪽까지 빈틈없이 채운다 */
   z-index: 1;
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  object-fit: cover;
   background: transparent;
   pointer-events: none;
 }

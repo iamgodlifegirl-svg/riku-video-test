@@ -21,7 +21,8 @@ const STORAGE_KEY = 'riku-forest-web-test/v2';
 
 /* ── 편집자 모드 / 배포 모드 ──
    · 편집자 모드: URL ?edit=1 (또는 localStorage riku-editor=1) — 옷 카드로 실제 갈아입기, 메뉴 글자 연필 편집.
-   · 배포 모드: 일반 링크(플래그 없음) — 드레스룸은 그대로 보이지만 옷 카드·갈아입기는 "아직 준비 중입니다" 토스트만 띄우고
+   · 배포 모드(일반 모드): 일반 링크(플래그 없음) — 드레스룸은 그대로 보이고, 완성된 기본 복·민트 후드 카드는 누르면 바로
+     갈아입는다(2026-12-28 도아 님 지시). 가쿠란처럼 아직 준비 중인 옷만 "아직 준비 중입니다" 토스트를 띄우고
      옷을 바꾸지 않는다. 편집자 전용 UI(연필 편집 버튼)는 숨긴다.
    · ?edit=1 / ?edit=0 은 localStorage(riku-editor)에 기억해 새로고침·탭 이동에도 유지된다.
      [편집자 모드 해제] 버튼은 저장값과 URL 의 edit 값을 함께 지운다. */
@@ -38,7 +39,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = '7c4e2a91';
+const ASSET_VER = 'd47a2b9e';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -56,6 +57,11 @@ let editorOn = (() => {
   try { return localStorage.getItem(EDITOR_KEY) === '1'; } catch (err) { return false; }
 })();
 function isEditorMode() { return editorOn; }
+/* 2026-12-28 도아 님 지시: 민트 후드는 완성된 옷이라 일반 모드(편집자 모드 해제)에서도 누르면 바로 갈아입는다.
+   기본 복은 민트로 갈아입은 뒤 되돌아올 수 있어야 해서 함께 허용하고, 가쿠란처럼 아직 준비 중인 옷만
+   편집자 모드에서만 갈아입는다(일반 모드에서 누르면 "아직 준비 중입니다" 토스트). */
+const NORMAL_MODE_OUTFITS = new Set(['default', 'mint']);
+function canWearOutfit(id) { return isEditorMode() || NORMAL_MODE_OUTFITS.has(id); }
 function stripEditParam() {
   try {
     const u = new URL(location.href);
@@ -299,7 +305,7 @@ const ui = {
   tabEditing: false,           // 나뭇잎 탭 이름 편집 중(확인창 예 → 저장하기)
   tabLabelsBackup: null,
   exEditingId: null,           // 기록하기 목록에서 수정 중인 항목 id
-  panelsCollapsed: !!state.settings.panelsCollapsed,   // 하단 영역 접힘(위츄 버튼으로 토글, localStorage 저장)
+  panelsCollapsed: !!state.settings.panelsCollapsed,   // 하단 영역 접힘(별 토글 버튼으로 토글, localStorage 저장)
   celebrating: false,
   open: { todayEvents: true, todos: false, weekEvents: false },
 };
@@ -1335,7 +1341,7 @@ if (tabEditFields) {
   });
 }
 
-/* ───────── 하단 영역 접기/펼치기 (위츄 날개+별+날개 버튼) ───────── */
+/* ───────── 하단 영역 접기/펼치기 (2D 코코아 브라운 별 토글 버튼) ───────── */
 function applyPanelsCollapsed(opts = {}) {
   const collapsed = !!ui.panelsCollapsed;
   if (panelsEl) panelsEl.hidden = collapsed;
@@ -1937,9 +1943,9 @@ function exitHouse() {
    하단 [갈아입기] 버튼은 고른 옷이 지금 옷과 다를 때만 바꾼다.
    전환 연출(19 빙글 → 20 완료 포즈 → 미세 바운스) 없이 — 드레스룸 가운데 캐릭터는 그 옷의 정지 이미지(front-still.png)로 즉시 바뀐다. */
 function changeOutfit(opts = {}) {
-  if (!isEditorMode()) { showToast(DEPLOY_NOTICE); return; }   // 배포 모드: 옷은 바뀌지 않고 안내만
   const target = ui.wardrobeSel;
   if (!target) return;
+  if (!canWearOutfit(target)) { showToast(DEPLOY_NOTICE); return; }   // 일반 모드: 가쿠란 등 준비 중인 옷만 안내하고 바꾸지 않음
   if (!opts.fromCard && target === state.outfit) {
     const same = { mint: '이미 민트 후드를 입고 있어요!', gakuran: '이미 가쿠란을 입고 있어요!' };
     showToast(same[target] || '이미 기본 복을 입고 있어요!');
@@ -3207,7 +3213,7 @@ drTabs.addEventListener('click', (e) => {
 dressroomEl.addEventListener('click', (e) => {
   const it = e.target.closest('[data-dr-item]');
   if (!it || it.hidden || !it.dataset.outfit) return;
-  if (!isEditorMode()) { showToast(DEPLOY_NOTICE); return; }   // 배포 모드: 카드 선택·갈아입기 없이 "아직 준비 중입니다"만
+  if (!canWearOutfit(it.dataset.outfit)) { showToast(DEPLOY_NOTICE); return; }   // 일반 모드: 민트 후드·기본 복만 바로 갈아입기, 가쿠란 등은 "아직 준비 중입니다"만
   if (ui.homePhase === 'wardrobe-change') return;      // 갈아입는 중에는 다른 아이콘 무시
   const idx = Number(it.dataset.drItem);
   ui.dressroomSel = idx;
