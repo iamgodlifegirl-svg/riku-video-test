@@ -41,7 +41,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = 'a9d3f6c2';
+const ASSET_VER = '08f15cc5';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;
@@ -198,7 +198,7 @@ function buildSeedState() {
     ],
     /* 구글 캘린더 연동으로 받아 온 일정 (연결 전에는 빈 배열) — { id:'g:…', googleId, source:'google', title, date, allDay, start, end, memo, done } */
     googleEvents: [],
-    /* 구글 할 일(Tasks @default) 연동으로 받아 온 항목 — { id:'gt:…', googleTaskId, source:'google', text, done, date } */
+    /* 구글 할 일(Tasks) 연동으로 받아 온 모든 목록의 항목 — { id:'gt:<목록id>:…', googleTaskId, googleTaskListId, googleTaskListTitle, source:'google', text, done, date } */
     googleTasks: [],
     /* 오늘의 할 일 — date: 이 할 일이 속한 날짜(YYYY-MM-DD). 날짜가 지나면 못 끝낸 것만 오늘로 이월됨 */
     todos: [
@@ -414,6 +414,12 @@ const wdNote = $('#wdNote');
 const studyList = $('#studyList');
 const studyProgress = $('#studyProgress');
 const studyResetBtn = $('#studyResetBtn');
+/* 2026-12-29: 공부 탭 — 구글 할 일(Tasks) 목록 선택 줄 · 새로고침 · 추가 폼 */
+const studySrcRow = $('#studySrcRow');
+const studyListSelect = $('#studyListSelect');
+const studySyncBtn = $('#studySyncBtn');
+const studyAddForm = $('#studyAddForm');
+const studyAddText = $('#studyAddText');
 const exStatus = $('#exStatus');
 const exChk = $('#exChk');
 const exForm = $('#exForm');
@@ -454,6 +460,10 @@ const googlePopDesc = $('#googlePopDesc');
 const gSvcCalendar = $('#gSvcCalendar');
 const gSvcTasks = $('#gSvcTasks');
 const googleErr = $('#googleErr');
+/* 2026-12-29: 구글 연동 팝업 안 — 오늘의 할 일/공부 탭에 연동할 구글 할 일 목록 선택 */
+const googleListSelects = $('#googleListSelects');
+const gpMainList = $('#gpMainList');
+const gpStudyList = $('#gpStudyList');
 const googleConnectBtn = $('#googleConnectBtn');
 const googleDisconnectBtn = $('#googleDisconnectBtn');
 const logoPill = $('#logoPill');
@@ -967,8 +977,15 @@ document.addEventListener('pointerdown', (e) => {
  * · 연결하기 → GIS(accounts.google.com/gsi/client) initTokenClient 로 선택한 scope 만큼 팝업 로그인 토큰을 받는다.
  *   scope: https://www.googleapis.com/auth/calendar.events · https://www.googleapis.com/auth/tasks
  * · 토큰은 메모리에만 둔다(저장 안 함). 연결한 항목(GOOGLE_AUTH.services)만 localStorage('riku-google/v1')에 남긴다.
- * · 연결 시: 캘린더 primary 의 이번 달(달력 그리드 범위 = 오늘·이번 주·이번 달 포함) 일정 + Tasks @default 의
- *   미완료·오늘 할 일을 불러와 앱의 오늘의 일정·이번 주 일정·달력(월간)·오늘의 할 일에 합쳐 보여 준다.
+ * · 연결 시: 캘린더 primary 의 이번 달(달력 그리드 범위 = 오늘·이번 주·이번 달 포함) 일정 +
+ *   Tasks 의 모든 목록('/users/@me/lists')에서 미완료·오늘 완료/오늘 마감 할 일을 불러와
+ *   앱의 오늘의 일정·이번 주 일정·달력(월간)·오늘의 할 일·공부 탭에 합쳐 보여 준다.
+ * · 2026-12-29: Tasks 는 @default 하나만이 아니라 사용자의 모든 목록을 불러온다.
+ *   - 공부 탭: '구글 할 일 목록' 에서 고른 목록(기본 = 이름에 '공부'/'study' 가 든 목록 → 없으면 기본 목록)을
+ *     state.googleTasks 에서 골라 보여 주고, 체크·추가가 그 목록과 양방향으로 오간다.
+ *   - 메인 오늘의 할 일: '구글 할 일 목록' 에서 '전체 목록'(기본) 또는 특정 목록을 골라 그 목록들만 보여 준다.
+ *   - 두 선택은 localStorage('riku-google/v1')의 studyListId / mainListId 에 저장되고,
+ *     새 할 일 추가는 각각 선택한 목록(메인은 '전체 목록'이면 기본 목록)으로 POST 한다.
  * · 앱에서 일정 추가/수정/삭제 → Calendar API POST/PATCH/DELETE, 할 일 추가/완료/삭제 → Tasks API insert/PATCH/DELETE.
  *   실패하면 토스트로 알리고(추가 실패 시에만 기기에만 저장), 연결 전에는 기존 localStorage 데모 데이터 그대로 동작한다. */
 const GOOGLE_KEY = 'riku-google/v1';
@@ -978,7 +995,7 @@ const GOOGLE_SCOPES = {
 };
 const GOOGLE_API = {
   calendar: 'https://www.googleapis.com/calendar/v3',
-  tasks: 'https://www.googleapis.com/tasks/v1',
+  tasks: 'https://tasks.googleapis.com/tasks/v1',
 };
 const GOOGLE_AUTH = {
   clientId: '521255930117-6doug4s7538hgn43m5aumbdegmbfu1jm.apps.googleusercontent.com',
@@ -999,25 +1016,49 @@ const GOOGLE_AUTH = {
   receivedAt: 0,
   pendingServices: null,     // 로그인 응답을 기다리는 선택 항목
   lastSync: { calendar: null, tasks: null },
+  /* 2026-12-29: 구글 할 일 목록(TaskList) — 연결 시 /users/@me/lists 로 모두 불러온다 */
+  taskLists: [],             // [{ id, title }]
+  defaultListId: '',         // @default 목록의 실제 id (GET /lists/@default)
+  studyListId: '',           // 공부 탭에 연동할 목록 id (사용자가 고른 값 · 비면 자동: 공부 → 기본)
+  mainListId: '',            // 오늘의 할 일에 연동할 목록 id · 'all' = 전체 목록(기본)
 };
 window.__rikuGoogleAuth = GOOGLE_AUTH;   // 검증용
 
 function loadGoogleSaved() {
-  const s = { services: { calendar: false, tasks: false } };
+  const s = { services: { calendar: false, tasks: false }, taskLists: [], defaultListId: '', studyListId: '', mainListId: '' };
   try {
     const o = JSON.parse(localStorage.getItem(GOOGLE_KEY) || 'null') || {};
     s.services.calendar = !!(o.services && o.services.calendar);
     s.services.tasks = !!(o.services && o.services.tasks);
+    s.studyListId = typeof o.studyListId === 'string' ? o.studyListId : '';
+    s.mainListId = typeof o.mainListId === 'string' ? o.mainListId : '';
+    s.defaultListId = typeof o.defaultListId === 'string' ? o.defaultListId : '';
+    if (Array.isArray(o.taskLists)) {
+      s.taskLists = o.taskLists.filter((l) => l && typeof l.id === 'string' && l.id).map((l) => ({ id: l.id, title: typeof l.title === 'string' ? l.title : '' }));
+    }
   } catch (err) { /* noop */ }
   return s;
 }
 function saveGoogleSaved() {
-  try { localStorage.setItem(GOOGLE_KEY, JSON.stringify({ services: GOOGLE_AUTH.services, savedAt: Date.now() })); }
+  try {
+    localStorage.setItem(GOOGLE_KEY, JSON.stringify({
+      services: GOOGLE_AUTH.services,
+      studyListId: GOOGLE_AUTH.studyListId || '',
+      mainListId: GOOGLE_AUTH.mainListId || '',
+      defaultListId: GOOGLE_AUTH.defaultListId || '',
+      taskLists: (GOOGLE_AUTH.taskLists || []).map((l) => ({ id: l.id, title: l.title || '' })),
+      savedAt: Date.now(),
+    }));
+  }
   catch (err) { /* noop */ }
 }
 (function initGoogleSaved() {
   const s = loadGoogleSaved();
   GOOGLE_AUTH.services = s.services;
+  GOOGLE_AUTH.taskLists = s.taskLists;
+  GOOGLE_AUTH.defaultListId = s.defaultListId;
+  GOOGLE_AUTH.studyListId = s.studyListId;
+  GOOGLE_AUTH.mainListId = s.mainListId;
   if (s.services.calendar || s.services.tasks) {
     GOOGLE_AUTH.state = 'connected';      // 연결 설정 유지(토큰은 새로고침 때 사라짐 → tokenExpired=true)
     GOOGLE_AUTH.tokenExpired = true;
@@ -1041,6 +1082,94 @@ function googleIsLinked(service) {
 function googleHasToken() { return !!GOOGLE_AUTH.accessToken && !GOOGLE_AUTH.tokenExpired; }
 function googleCheckedServices() {
   return { calendar: !!(gSvcCalendar && gSvcCalendar.checked), tasks: !!(gSvcTasks && gSvcTasks.checked) };
+}
+
+/* ── 2026-12-29: 구글 할 일 목록(TaskList) 선택 도우미 ──
+ * · googleTaskLists(): /users/@me/lists 로 불러온 [{id,title}] (localStorage 캐시 포함)
+ * · 공부 탭: 사용자가 고른 studyListId → 없으면 이름에 '공부'/'study' 가 든 목록 → 기본(@default) 목록 → 첫 목록
+ * · 오늘의 할 일: 'all'(전체 목록, 기본) 또는 고른 목록 id — 목록이 사라졌으면 'all' 로 되돌림
+ * · 두 값 모두 localStorage('riku-google/v1') 에 저장되어 새로고침 뒤에도 유지된다. */
+function googleTaskLists() {
+  return Array.isArray(GOOGLE_AUTH.taskLists) ? GOOGLE_AUTH.taskLists : [];
+}
+function googleListExists(id) { return googleTaskLists().some((l) => l.id === id); }
+function googleListTitleOf(id) {
+  if (id === 'all') return '전체 목록';
+  const l = googleTaskLists().find((x) => x.id === id);
+  return l ? (l.title || '(제목 없음)') : '';
+}
+function googleStudyListId() {
+  const lists = googleTaskLists();
+  if (GOOGLE_AUTH.studyListId && (!lists.length || googleListExists(GOOGLE_AUTH.studyListId))) return GOOGLE_AUTH.studyListId;
+  const match = lists.find((l) => /공부|study/i.test(l.title || ''));
+  if (match) return match.id;
+  if (GOOGLE_AUTH.defaultListId && (!lists.length || googleListExists(GOOGLE_AUTH.defaultListId))) return GOOGLE_AUTH.defaultListId;
+  return lists.length ? lists[0].id : '';
+}
+function googleStudyListTitle() { return googleListTitleOf(googleStudyListId()); }
+function googleMainListId() {
+  const id = GOOGLE_AUTH.mainListId;
+  if (!id || id === 'all') return 'all';
+  const lists = googleTaskLists();
+  if (lists.length && !googleListExists(id)) return 'all';
+  return id;
+}
+function googleMainTasks() {
+  const id = googleMainListId();
+  return id === 'all' ? state.googleTasks : state.googleTasks.filter((t) => t.googleTaskListId === id);
+}
+/* 메인에서 새 할 일을 추가할 때 POST 할 목록 — '전체 목록'이면 기본(@default) 목록 */
+function googleMainAddListId() {
+  const id = googleMainListId();
+  if (id !== 'all') return id;
+  return GOOGLE_AUTH.defaultListId || '@default';
+}
+function googleTaskPath(todo, suffix = '') {
+  const listId = (todo && todo.googleTaskListId) || '@default';
+  return `/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(todo.googleTaskId)}${suffix}`;
+}
+function googleStudyUsesTasks() { return googleIsLinked('tasks') && !!googleStudyListId(); }
+/* 공부 탭 체크리스트 — 구글 할 일 연결 시 '공부 탭 목록'의 구글 항목, 아니면 기존 로컬 state.study */
+function studyTasks() {
+  if (googleStudyUsesTasks()) {
+    const id = googleStudyListId();
+    return state.googleTasks.filter((t) => t.googleTaskListId === id);
+  }
+  return state.study;
+}
+function setGoogleMainList(id) {
+  GOOGLE_AUTH.mainListId = (id && id !== 'all') ? id : 'all';
+  saveGoogleSaved();
+  renderAccordions();
+  renderBoard();
+  renderCalendar();
+  applyOverlays();
+  showToast(`오늘의 할 일을 ‘${googleListTitleOf(GOOGLE_AUTH.mainListId)}’ 기준으로 바꿨어요`);
+}
+function setGoogleStudyList(id) {
+  if (!id) return;
+  GOOGLE_AUTH.studyListId = id;
+  saveGoogleSaved();
+  renderStudy();
+  renderGooglePopup();
+  showToast(`공부 탭에 ‘${googleListTitleOf(id)}’ 목록을 연결했어요`);
+}
+/* G 팝업 안의 ‘오늘의 할 일 / 공부 탭’ 목록 선택 줄 */
+function renderGoogleListSelects() {
+  if (!googleListSelects || !gpMainList || !gpStudyList) return;
+  const lists = googleTaskLists();
+  const show = googleIsLinked('tasks') && lists.length > 0 && !!(gSvcTasks && gSvcTasks.checked);
+  googleListSelects.hidden = !show;
+  if (!show) return;
+  const mainCur = googleMainListId();
+  const mainOpts = [`<option value="all">전체 목록</option>`]
+    .concat(lists.map((l) => `<option value="${esc(l.id)}">${esc(l.title || '(제목 없음)')}</option>`)).join('');
+  if (gpMainList.dataset.opts !== mainOpts) { gpMainList.innerHTML = mainOpts; gpMainList.dataset.opts = mainOpts; }
+  const studyCur = googleStudyListId();
+  const studyOpts = lists.map((l) => `<option value="${esc(l.id)}">${esc(l.title || '(제목 없음)')}</option>`).join('');
+  if (gpStudyList.dataset.opts !== studyOpts) { gpStudyList.innerHTML = studyOpts; gpStudyList.dataset.opts = studyOpts; }
+  gpMainList.value = mainCur;
+  gpStudyList.value = studyCur;
 }
 
 function renderGoogleUI() {
@@ -1076,6 +1205,7 @@ function renderGooglePopup() {
     googleConnectBtn.disabled = st === 'connecting';
   }
   if (googleDisconnectBtn) googleDisconnectBtn.hidden = !on;
+  renderGoogleListSelects();
 }
 function setGooglePopOpen(open) {
   if (!googlePop || !googleBtn) return;
@@ -1202,12 +1332,14 @@ function disconnectGoogle() {
   GOOGLE_AUTH.services = { calendar: false, tasks: false };
   GOOGLE_AUTH.state = 'disconnected';
   GOOGLE_AUTH.lastSync = { calendar: null, tasks: null };
+  GOOGLE_AUTH.taskLists = [];       // 서버 목록 캐시 비움 (studyListId/mainListId 선택은 다시 연결할 때를 위해 남겨 둔다)
+  GOOGLE_AUTH.defaultListId = '';
   saveGoogleSaved();
   state.googleEvents = [];
   state.googleTasks = [];
   saveState();
   renderGoogleUI(); renderGooglePopup(); setGooglePopOpen(false);
-  renderAccordions(); renderBoard(); renderCalendar(); applyOverlays();
+  renderAccordions(); renderBoard(); renderCalendar(); renderStudy(); applyOverlays();
   showToast('구글 연결을 해제했어요');
 }
 if (googleBtn) googleBtn.addEventListener('click', () => {
@@ -1215,6 +1347,8 @@ if (googleBtn) googleBtn.addEventListener('click', () => {
   setGooglePopOpen(!!(googlePop && googlePop.hidden));
 });
 [gSvcCalendar, gSvcTasks].forEach((el) => { if (el) el.addEventListener('change', () => { if (googleErr) googleErr.hidden = true; renderGooglePopup(); }); });
+if (gpMainList) gpMainList.addEventListener('change', () => setGoogleMainList(gpMainList.value));
+if (gpStudyList) gpStudyList.addEventListener('change', () => setGoogleStudyList(gpStudyList.value));
 if (googleConnectBtn) googleConnectBtn.addEventListener('click', connectGoogle);
 if (googleDisconnectBtn) googleDisconnectBtn.addEventListener('click', disconnectGoogle);
 document.addEventListener('pointerdown', (e) => {
@@ -1346,26 +1480,79 @@ function googleTaskKeep(t) {
   if (t.due) { const d = new Date(t.due); if (!isNaN(d) && dateToKey(d) === today) return true; }
   return false;
 }
-function mapGoogleTask(t) {
+function mapGoogleTask(t, list) {
   let date = todayKey();
   if (t.due) { const d = new Date(t.due); if (!isNaN(d)) date = dateToKey(d); }
+  const listId = (list && list.id) || '@default';
   return {
-    id: `gt:${t.id}`, googleTaskId: t.id, source: 'google',
+    id: `gt:${listId}:${t.id}`, googleTaskId: t.id,
+    googleTaskListId: listId, googleTaskListTitle: (list && list.title) || '',
+    source: 'google',
     text: String(t.title || '(제목 없음)').replace(/\s+/g, ' ').trim().slice(0, 60),
     done: t.status === 'completed', date,
   };
 }
+/* 사용자의 모든 구글 할 일 목록(TaskList) — /users/@me/lists (페이지 이어받기) */
+async function googleFetchTaskLists() {
+  let lists = [];
+  let pageToken = '';
+  do {
+    const qs = new URLSearchParams({ maxResults: '100' });
+    if (pageToken) qs.set('pageToken', pageToken);
+    const data = await googleApi('tasks', `/users/@me/lists?${qs.toString()}`);
+    lists = lists.concat((data && data.items) || []);
+    pageToken = (data && data.nextPageToken) || '';
+  } while (pageToken);
+  return lists.filter((l) => l && l.id && l.deleted !== true).map((l) => ({ id: l.id, title: String(l.title || '').replace(/\s+/g, ' ').trim() }));
+}
+/* 한 목록의 할 일 — 미완료 + 오늘 완료/오늘 마감 (페이지 이어받기) */
+async function googleFetchListTasks(listId) {
+  let items = [];
+  let pageToken = '';
+  do {
+    const qs = new URLSearchParams({ showCompleted: 'true', showHidden: 'true', maxResults: '100' });
+    if (pageToken) qs.set('pageToken', pageToken);
+    const data = await googleApi('tasks', `/lists/${encodeURIComponent(listId)}/tasks?${qs.toString()}`);
+    items = items.concat((data && data.items) || []);
+    pageToken = (data && data.nextPageToken) || '';
+  } while (pageToken);
+  return items;
+}
+/* 모든 TaskList 를 불러와 각 목록의 할 일을 state.googleTasks 에 합쳐 둔다.
+   (공부 탭·오늘의 할 일 선택 줄은 이 합친 배열을 googleTaskListId 로 걸러 쓴다.) */
 async function googleSyncTasks(opts = {}) {
   if (!googleIsLinked('tasks')) return -1;
   try {
-    const data = await googleApi('tasks', '/lists/@default/tasks?showCompleted=true&showHidden=true&maxResults=100');
-    const items = ((data && data.items) || []).filter((t) => t && !t.deleted && googleTaskKeep(t));
-    state.googleTasks = items.map(mapGoogleTask);
+    const lists = await googleFetchTaskLists();
+    /* @default 목록의 실제 id — 메인 ‘전체 목록’에서 새 할 일을 추가할 때 POST 할 목록 */
+    let defaultList = null;
+    try { defaultList = await googleApi('tasks', '/lists/@default'); }
+    catch (err) { if (err && err.googleAuth) throw err; }
+    GOOGLE_AUTH.defaultListId = (defaultList && defaultList.id) || '';
+    if (lists.length) {
+      GOOGLE_AUTH.taskLists = lists;
+    } else if (defaultList && defaultList.id) {
+      GOOGLE_AUTH.taskLists = [{ id: defaultList.id, title: String(defaultList.title || '할 일') }];
+    } else {
+      GOOGLE_AUTH.taskLists = [{ id: '@default', title: '할 일' }];
+    }
+    saveGoogleSaved();
+    const targetLists = googleTaskLists();
+    const results = await Promise.all(targetLists.map(async (list) => {
+      try { return { list, items: await googleFetchListTasks(list.id), ok: true }; }
+      catch (err) { if (err && err.googleAuth) throw err; return { list, items: [], ok: false, err }; }
+    }));
+    if (results.length && results.every((r) => !r.ok)) throw results[0].err;
+    const mapped = [];
+    results.forEach((r) => {
+      r.items.filter((t) => t && !t.deleted && googleTaskKeep(t)).forEach((t) => mapped.push(mapGoogleTask(t, r.list)));
+    });
+    state.googleTasks = mapped;
     saveState();
-    GOOGLE_AUTH.lastSync.tasks = { at: Date.now(), count: state.googleTasks.length };
+    GOOGLE_AUTH.lastSync.tasks = { at: Date.now(), count: mapped.length, lists: targetLists.length };
     renderAllAfterGoogle();
-    if (!opts.silent) showToast(`구글 할 일 ${state.googleTasks.length}개를 불러왔어요`);
-    return state.googleTasks.length;
+    if (!opts.silent) showToast(`구글 할 일 ${mapped.length}개를 불러왔어요 (목록 ${targetLists.length}개)`);
+    return mapped.length;
   } catch (err) {
     googleNotifyError('구글 할 일을 불러오지 못했어요', err);
     return -1;
@@ -1393,6 +1580,8 @@ function renderAllAfterGoogle() {
   renderAccordions();
   renderBoard();
   renderCalendar();
+  renderStudy();
+  renderGooglePopup();
   applyOverlays();
 }
 
@@ -1641,7 +1830,7 @@ document.addEventListener('click', (e) => {
  * · state.events = 오늘의 일정(날짜 없음 → 항상 오늘), state.weekEvents = 날짜(date) 있는 로컬 일정,
  *   state.googleEvents = 구글 캘린더에서 받아 온 일정(날짜 있음), state.googleTasks = 구글 Tasks 항목.
  * · 구글 할 일은 날짜가 오늘이거나 아직 안 끝났으면 오늘의 할 일에 보인다. */
-function allTodos() { return [...state.todos, ...state.googleTasks]; }
+function allTodos() { return [...state.todos, ...googleMainTasks()]; }
 function todayEventsAll() {
   const t = todayKey();
   return sortEvents([...state.events, ...state.googleEvents.filter((e) => e.date === t)]);
@@ -1692,7 +1881,7 @@ function eventListByName(listName) {
 }
 function remainingTodos() { return allTodos().filter((t) => !t.done).length; }
 function todosOn(dateKey) { return calendarTodosOn(dateKey); }
-function allStudyDone() { return state.study.length > 0 && state.study.every((s) => s.done); }
+function allStudyDone() { const items = studyTasks(); return items.length > 0 && items.every((s) => s.done); }
 function exerciseRecord(key = todayKey()) { return state.exercise[key] || null; }
 function exerciseRecords(key = todayKey()) {
   const rec = state.exercise[key];
@@ -2173,8 +2362,9 @@ function getKuriLines() {
 }
 function getRikuStudyLines() {
   const studyStats = () => {
-    const total = state.study.length;
-    const done = state.study.filter((s) => s.done).length;
+    const items = studyTasks();
+    const total = items.length;
+    const done = items.filter((s) => s.done).length;
     return { total, done };
   };
   return [
@@ -3592,28 +3782,56 @@ function talkRiku() {
   showBubble(getRikuStudyLines());
 }
 
+/* 공부 탭 상단 — 구글 할 일(Tasks) 연결 시 연동할 목록 선택 줄과 추가 폼을 보여 준다.
+   2026-12-29: 공부 탭 체크리스트는 연결 시 ‘공부 탭 목록’(기본=이름에 공부/study 가 든 목록)의 구글 항목을 보여 준다. */
+function renderStudySource() {
+  const lists = googleTaskLists();
+  const showRow = googleIsLinked('tasks') && lists.length > 0;
+  if (studySrcRow) studySrcRow.hidden = !showRow;
+  if (studyAddForm) studyAddForm.hidden = !googleStudyUsesTasks();
+  if (!studySrcRow || !studyListSelect) return;
+  if (!showRow) return;
+  const cur = googleStudyListId();
+  const opts = lists.map((l) => `<option value="${esc(l.id)}">${esc(l.title || '(제목 없음)')}</option>`).join('');
+  if (studyListSelect.dataset.opts !== opts) { studyListSelect.innerHTML = opts; studyListSelect.dataset.opts = opts; }
+  studyListSelect.value = cur;
+}
+
 function renderStudy() {
-  if (!state.study.length) {
+  renderStudySource();
+  const items = studyTasks();
+  if (!items.length) {
     studyList.innerHTML = `<li class="empty">${esc(tabLabel('study'))} 항목이 없어요.</li>`;
   } else {
-    studyList.innerHTML = state.study.map((s) => `
+    studyList.innerHTML = items.map((s) => `
     <li class="study-item ${s.done ? 'done' : ''}">
-      <button type="button" class="chk ${s.done ? 'on' : ''}" role="checkbox" aria-checked="${s.done}" aria-label="${esc(s.text)} 완료" data-action="toggle-study" data-id="${s.id}">${s.done ? '✓' : ''}</button>
+      <button type="button" class="chk ${s.done ? 'on' : ''}" role="checkbox" aria-checked="${s.done}" aria-label="${esc(s.text)} 완료" data-action="toggle-study" data-id="${esc(s.id)}">${s.done ? '✓' : ''}</button>
       <span>${esc(s.text)}</span>
     </li>`).join('');
   }
-  const done = state.study.filter((s) => s.done).length;
-  const all = allStudyDone();
-  studyProgress.textContent = `${done} / ${state.study.length} 완료${all ? ' · 오늘도 해냈다! 🎉' : ''}`;
+  const done = items.filter((s) => s.done).length;
+  const all = items.length > 0 && items.every((s) => s.done);
+  studyProgress.textContent = `${done} / ${items.length} 완료${all ? ' · 오늘도 해냈다! 🎉' : ''}`;
   studyProgress.style.color = all ? '#2F6B34' : '';
 }
 
-function toggleStudy(id) {
-  const item = state.study.find((x) => x.id === id);
+async function toggleStudy(id) {
+  const item = studyTasks().find((x) => x.id === id);
   if (!item) return;
-  item.done = !item.done;
+  const next = !item.done;
+  /* 구글 할 일 항목 — 연결돼 있으면 선택한 목록의 그 항목에 status 를 바로 반영 */
+  if (item.source === 'google' && googleIsLinked('tasks')) {
+    if (!googleHasToken()) { googleAuthPrompt(); return; }
+    try {
+      await googleApi('tasks', googleTaskPath(item), { method: 'PATCH', body: { status: next ? 'completed' : 'needsAction' } });
+    } catch (err) { googleNotifyError('구글 할 일을 바꾸지 못했어요', err); return; }
+  }
+  item.done = next;
   saveState();
   renderStudy();
+  renderAccordions();
+  renderBoard();
+  renderCalendar();
   if (ui.tab !== 'study') return;
   const base = ui.studyPhase === 'riku' ? '15' : '14';
   playSfx(item.done ? 'ding' : 'btn');
@@ -3798,7 +4016,7 @@ function toggleAllBoard() {
   // 구글 할 일(Tasks) 연결 항목은 전체 선택/해제도 status 로 반영(실패 시 토스트)
   if (googleIsLinked('tasks') && googleHasToken()) {
     refs.filter((r) => r.kind === 'todo' && r.item.source === 'google').forEach((r) => {
-      googleApi('tasks', `/lists/@default/tasks/${encodeURIComponent(r.item.googleTaskId)}`, { method: 'PATCH', body: { status: next ? 'completed' : 'needsAction' } })
+      googleApi('tasks', googleTaskPath(r.item), { method: 'PATCH', body: { status: next ? 'completed' : 'needsAction' } })
         .catch((err) => googleNotifyError('구글 할 일 일부를 바꾸지 못했어요', err));
     });
   }
@@ -4044,7 +4262,7 @@ async function toggleTodo(id) {
   if (found.list === 'google' && googleIsLinked('tasks')) {
     if (!googleHasToken()) { googleAuthPrompt(); return; }
     try {
-      await googleApi('tasks', `/lists/@default/tasks/${encodeURIComponent(todo.googleTaskId)}`, { method: 'PATCH', body: { status: next ? 'completed' : 'needsAction' } });
+      await googleApi('tasks', googleTaskPath(todo), { method: 'PATCH', body: { status: next ? 'completed' : 'needsAction' } });
     } catch (err) { googleNotifyError('구글 할 일을 바꾸지 못했어요', err); return; }
   }
   const before = remainingTodos();
@@ -4066,7 +4284,7 @@ async function deleteTodo(id) {
   if (found.list === 'google' && googleIsLinked('tasks')) {
     if (!googleHasToken()) { googleAuthPrompt(); return; }
     try {
-      await googleApi('tasks', `/lists/@default/tasks/${encodeURIComponent(todo.googleTaskId)}`, { method: 'DELETE' });
+      await googleApi('tasks', googleTaskPath(todo), { method: 'DELETE' });
     } catch (err) { googleNotifyError('구글 할 일에서 삭제하지 못했어요', err); return; }
   }
   const before = remainingTodos();
@@ -4206,11 +4424,33 @@ function todoItemHTML(t) {
   </li>`;
 }
 
+function todoSourceRowHTML() {
+  if (!googleIsLinked('tasks')) return '';
+  const lists = googleTaskLists();
+  if (!lists.length) return '';
+  const cur = googleMainListId();
+  const opts = [`<option value="all"${cur === 'all' ? ' selected' : ''}>전체 목록</option>`]
+    .concat(lists.map((l) => `<option value="${esc(l.id)}"${cur === l.id ? ' selected' : ''}>${esc(l.title || '(제목 없음)')}</option>`)).join('');
+  return `
+    <div class="todo-src-row">
+      <label class="todo-src-label" for="mainTodoListSelect">구글 할 일 목록</label>
+      <span class="sp-select-wrap todo-src-wrap">
+        <select class="sp-select todo-src-select" id="mainTodoListSelect" aria-label="오늘의 할 일에 연동할 구글 할 일 목록">${opts}</select>
+        <svg class="sp-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+      </span>
+    </div>`;
+}
+
 function accordionHTML(def) {
   const items = def.getItems();
   const open = !!ui.open[def.key];
   let body = '';
   if (open) {
+    /* 2026-12-29: 오늘의 할 일 — 구글 할 일 목록 선택 줄(전체 목록 / 특정 목록) */
+    if (def.key === 'todos') {
+      const srcRow = todoSourceRowHTML();
+      if (srcRow) body += srcRow;
+    }
     if (!items.length) body += '<p class="empty">아직 비어 있어요. 아래 버튼으로 추가해 보세요.</p>';
     else body += `<ul class="items">${items.map((it) => (def.kind === 'todo' ? todoItemHTML(it) : eventItemHTML(it, def.kind))).join('')}</ul>`;
     const addText = String(def.addLabel).replace(/^\+\s*/, '');
@@ -4444,7 +4684,7 @@ itemForm.addEventListener('submit', async (e) => {
       if (f.list === 'google' && googleIsLinked('tasks')) {
         if (!googleHasToken()) { googleAuthPrompt(); return; }
         try {
-          await googleApi('tasks', `/lists/@default/tasks/${encodeURIComponent(f.item.googleTaskId)}`, { method: 'PATCH', body: { title: nextText } });
+          await googleApi('tasks', googleTaskPath(f.item), { method: 'PATCH', body: { title: nextText } });
         } catch (err) { googleNotifyError('구글 할 일을 수정하지 못했어요', err); return; }
       }
       f.item.text = nextText;
@@ -4453,10 +4693,11 @@ itemForm.addEventListener('submit', async (e) => {
       if (googleIsLinked('tasks')) {
         if (!googleHasToken()) { googleAuthPrompt(); return; }
         try {
-          // 구글 할 일(Tasks @default)에 새 할 일 추가
-          const created = await googleApi('tasks', '/lists/@default/tasks', { method: 'POST', body: { title: newTodo.text } });
+          // 구글 할 일(Tasks)에 새 할 일 추가 — 메인에서 고른 목록(‘전체 목록’이면 기본 목록)으로
+          const targetListId = googleMainAddListId();
+          const created = await googleApi('tasks', `/lists/${encodeURIComponent(targetListId)}/tasks`, { method: 'POST', body: { title: newTodo.text } });
           if (created && created.id) {
-            state.googleTasks.push({ id: `gt:${created.id}`, googleTaskId: created.id, source: 'google', text: newTodo.text, done: false, date: todayKey() });
+            state.googleTasks.push({ id: `gt:${targetListId}:${created.id}`, googleTaskId: created.id, googleTaskListId: targetListId, googleTaskListTitle: googleListTitleOf(targetListId), source: 'google', text: newTodo.text, done: false, date: todayKey() });
           } else {
             state.todos.push(newTodo);
           }
@@ -4725,13 +4966,71 @@ exLog.addEventListener('click', (e) => {
   }
 });
 
-/* 공부: 초기화 */
-studyResetBtn.addEventListener('click', () => {
+/* 공부: 초기화 — 구글 할 일 연결 시 선택한 목록의 완료 항목을 needsAction 으로 되돌린다 */
+studyResetBtn.addEventListener('click', async () => {
+  const items = studyTasks();
+  const googleItems = items.filter((s) => s.source === 'google');
+  if (googleItems.length && googleIsLinked('tasks')) {
+    if (!googleHasToken()) { googleAuthPrompt(); return; }
+    for (const it of googleItems.filter((s) => s.done)) {
+      try {
+        await googleApi('tasks', googleTaskPath(it), { method: 'PATCH', body: { status: 'needsAction' } });
+        it.done = false;
+      } catch (err) { googleNotifyError('구글 할 일을 초기화하지 못했어요', err); return; }
+    }
+    saveState();
+    renderStudy();
+    renderAccordions();
+    renderBoard();
+    renderCalendar();
+    if (ui.tab === 'study') talkKuri();
+    showToast(`오늘 ${tabLabel('study')} 체크를 초기화했어요`);
+    return;
+  }
   state.study.forEach((s) => { s.done = false; });
   saveState();
   renderStudy();
   if (ui.tab === 'study') talkKuri();
   showToast(`오늘 ${tabLabel('study')} 체크를 초기화했어요`);
+});
+
+/* 공부 탭 — 2026-12-29: 연동할 구글 할 일 목록 선택 · 새로고침 · 새 할 일 추가 */
+if (studyListSelect) studyListSelect.addEventListener('change', () => setGoogleStudyList(studyListSelect.value));
+if (studySyncBtn) studySyncBtn.addEventListener('click', async () => {
+  if (!googleIsLinked('tasks')) return;
+  if (!googleHasToken()) { googleAuthPrompt(); return; }
+  studySyncBtn.classList.add('is-busy');
+  try { await googleSyncTasks({ silent: false }); } finally { studySyncBtn.classList.remove('is-busy'); }
+});
+if (studyAddForm) studyAddForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!googleStudyUsesTasks()) return;
+  const text = String(studyAddText.value || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!text) { showToast('할 일 내용을 적어 주세요'); try { studyAddText.focus(); } catch (err) { /* noop */ } return; }
+  if (!googleHasToken()) { googleAuthPrompt(); return; }
+  const listId = googleStudyListId();
+  try {
+    const created = await googleApi('tasks', `/lists/${encodeURIComponent(listId)}/tasks`, { method: 'POST', body: { title: text } });
+    if (!created || !created.id) throw new Error('no created id');
+    state.googleTasks.push({
+      id: `gt:${listId}:${created.id}`, googleTaskId: created.id,
+      googleTaskListId: listId, googleTaskListTitle: googleStudyListTitle(),
+      source: 'google', text, done: false, date: todayKey(),
+    });
+    studyAddText.value = '';
+    saveState();
+    renderAllAfterGoogle();
+    showToast(`‘${googleStudyListTitle() || tabLabel('study')}’ 목록에 추가했어요`);
+  } catch (err) {
+    googleNotifyError('구글 할 일에 추가하지 못했어요', err);
+  }
+});
+
+/* 메인 오늘의 할 일 — 아코디언 안 목록 선택 줄(#mainTodoListSelect, 아코디언을 다시 그릴 때마다 생김) */
+if (accHost) accHost.addEventListener('change', (e) => {
+  const sel = e.target && e.target.closest ? e.target.closest('#mainTodoListSelect') : null;
+  if (!sel) return;
+  setGoogleMainList(sel.value);
 });
 
 /* 메인: 버튼들 */
