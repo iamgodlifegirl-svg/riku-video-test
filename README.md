@@ -403,7 +403,7 @@ minimal/     1차 "영상 재생 테스트" 페이지 (그대로 보존)
 - 바뀐 파일: `app.js`, `styles.css`, `index.html`, `README.md` (`media/**` 변경 없음 — 민트 11 포함 그대로).
 - 테스트(390×844 iPhone UA 헤드리스 Chromium): 새 검증 `work/riku-google-cal-verify/verify_google_cal.py` **로컬 76/76 PASS · 라이브(`?v=fe286a88`) 76/76 PASS** — 프리뷰 UI/폰트/아코디언/Closet/★how to/스피커·시계 팝오버/로고 재생/편집자 모드 회귀, 달력 팝업 열기(아코디언 비토글)·월 이동·연/월 선택기 점프·날짜 클릭 상세·`+ 이 날 일정 추가`·닫기 3종, G 선택 팝업(둘 다 체크/캘린더만/할 일 추가)·GIS `initTokenClient` client_id·scope 확인·가짜 토큰 콜백(구글 API는 Playwright 라우트 모의 응답), Calendar GET/POST/PATCH/DELETE·Tasks GET/POST/PATCH(status completed/needsAction)/DELETE 양방향 반영, 실패 시 토스트, 연결 해제, 새로고침 뒤 재연결 필요 표시·토큰 없을 때 API 미호출, 콘솔·페이지 오류 0. 회귀 `work/riku-google-cal-verify/verify_home_exit_regression.py`(민트 11 홈 나오기) **로컬 17/17 · 라이브 17/17 PASS**. 스크린샷 `work/riku-google-cal-verify/shots/local/`·`shots/live/`(`01-calendar-open.png` 달력 팝업, `05-main-after-connect.png` 메인, `03-google-popup.png` G 선택 팝업 등). 실제 구글 계정 로그인·실제 API 응답과 iPhone Safari 실기기 확인은 헤드리스 검증 범위 밖이다.
 
-## 2026-12-29 추가 26 — 📅 메인 브리핑 메뉴 달력 버튼 · 시계 z-index 최상단 · 말풍선 축소·오른쪽 배치 (커밋 `TODO`)
+## 2026-12-29 추가 26 — 📅 메인 브리핑 메뉴 달력 버튼 · 시계 z-index 최상단 · 말풍선 축소·오른쪽 배치 (커밋 `a77b40a`)
 도아 님 실기기 캡처 3장(`attachments/2026-12-29/IMG_6715`·`IMG_6716`·`IMG_6717`) 요청에 따라 3가지를 반영했다.
 
 - **1) 브리핑 메뉴 달력 버튼 (`#menuCalBtn`, IMG_6715 빨간 동그라미)**: `#mainMenu` 안 3번째 버튼(`이번 주 일정`) 오른쪽 옆(간격 8px, 세로 가운데 정렬)에 22px 원형 달력 버튼(`.main-menu .menu-cal`, 크림 `#fff8ec`·코코아 테두리 `#E2C98F`, `::after` inset -11px 로 터치 44×44). `data-action="open-calendar"` 라서 기존 클릭 위임 → `openCalendar()` 로 같은 월간 달력 팝업(`#calModal`)이 열린다. 기존 `이번 주 일정` 아코디언 옆 `.acc-cal-btn` 도 그대로 유지. 연필(`#menuEdit`)은 편집자 모드에서만, 둘은 서로 겹치지 않는다(달력 버튼은 오른쪽, 연필은 왼쪽 위).
