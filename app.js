@@ -41,7 +41,7 @@ const DEPLOY_NOTICE = '아직 준비 중입니다';
      ?opening=1 이면 이미 본 세션이어도 항상 재생(?edit=1 편집자 모드에서도 동일).
    · 영상 요소는 필요할 때만 JS로 만들어 붙이고 끝나면 제거한다(앱 <video> 는 #bgVideo 1개 유지). */
 /* 캐시 버스터 — iOS Safari 가 이전 styles.css·app.js·영상·포스터를 캐시에서 쓰지 않도록 배포마다 바꾼다 */
-const ASSET_VER = 'fe286a88';
+const ASSET_VER = 'a9d3f6c2';
 /* 오프닝 영상 — 기본 복은 opening-basic.mp4, 민트 후드(state.outfit === 'mint')는 opening_mint.mp4(아잉 날개옷) */
 const OPENING_SRC = `media/opening/opening-basic.mp4?v=${ASSET_VER}`;
 const OPENING_SRC_MINT = `media/opening/opening_mint.mp4?v=${ASSET_VER}`;

@@ -361,14 +361,17 @@ body.is-opening .google-ctl { display: none; }
 }
 .freeze-canvas[hidden] { display: none !important; }
 
-/* 영상 위 오버레이 레이어 — 22849db 원래 값 그대로 (z-index: 1) */
-.chrome { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+/* 영상 위 오버레이 레이어 — 2026-12-29: 시계를 말풍선·메뉴 버튼보다 위로 올리기 위해 이 상자에는 z-index 를 두지 않는다.
+   (z-index:1 이면 .chrome 이 스태킹 컨텍스트를 만들어 안쪽 .clock 의 z-index 가 밖으로 나가지 못한다.)
+   이제 .dday-group·.clock 은 .stage 스태킹 컨텍스트에서 직접 비교된다. */
+.chrome { position: absolute; inset: 0; pointer-events: none; }
 
-/* 좌상단: 디데이 배지 + 카운트다운 배지 — 22849db 원래 디자인 그대로 */
+/* 좌상단: 디데이 배지 + 카운트다운 배지 — 22849db 원래 디자인 그대로 (예전 .chrome(z-index:1) 과 같은 층: z-index 1) */
 .dday-group {
   position: absolute;
   left: 2%;
   top: 2%;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -412,7 +415,10 @@ body.is-opening .google-ctl { display: none; }
   position: absolute;
   left: 1.8%;
   bottom: 3%;
-  z-index: 4;
+  /* 2026-12-29 도아 님 요청(IMG_6716): 시계·날씨가 말풍선(z 6)·브리핑 메뉴 버튼(z 6)·건너뛰기(z 7) 등
+     영상 위 UI 에 가리지 않게 그 위로 올림. 단 게시판(z 8)·드레스룸(z 11)·아이리스(z 40)·오프닝(z 100)과
+     달력·구글·시계 팝오버 같은 전체 패널/모달은 그대로 시계 위에 온다. */
+  z-index: 7;
   pointer-events: auto;
   display: grid;
   grid-template-columns: auto auto;
@@ -459,10 +465,12 @@ body.is-opening .google-ctl { display: none; }
 /* ───────────── 말풍선 (뮤즈 원본 PNG — 가로 폭 68%·가운데·아래, 높이만 1200:250으로 납작하게) ───────────── */
 .bubble {
   position: absolute;
-  left: 16%;
-  width: 68%;
+  /* 2026-12-29 도아 님 요청(IMG_6717 빨간 괄호): 말풍선을 아담하게 줄여 오른쪽으로 — 왼쪽 시계·날씨 위젯(오른쪽 끝 약 21%)과
+     겹치지 않게 왼쪽 끝을 22% 로 들여보내고, 폭을 68%→56%(오른쪽 끝 78%)로 줄임. 높이는 비율(1200:250)대로 함께 작아진다. */
+  left: 22%;
+  width: 56%;
   bottom: 2%;
-  aspect-ratio: 1200 / 250;         /* 높이만 축소(원본 1200:340 → 약 26% 납작하게). 가로 폭·글자·PNG는 그대로 */
+  aspect-ratio: 1200 / 250;         /* 높이만 축소(원본 1200:340 → 약 26% 납작하게). PNG 배경·이름표·화살표·글자 영역(%)도 함께 비례 축소 */
   z-index: 6;                       /* 핫스팟 위 — 말풍선을 탭하면 항상 다음 대사 */
   appearance: none;
   -webkit-appearance: none;
@@ -489,7 +497,7 @@ body.is-opening .google-ctl { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: max(7.5px, calc(var(--px) * 18.7));   /* 기존(22)에서 약 15% 작게 */
+  font-size: max(6px, calc(var(--px) * 16));   /* 2026-12-29: 말풍선 폭 68→56% 로 작아진 비율(0.82)에 맞춰 이름표 글씨도 함께 축소 */
   font-family: "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", "Gungsuh", "궁서", serif;
   font-weight: 800;
   color: #A97924;
@@ -587,15 +595,15 @@ body.is-opening .google-ctl { display: none; }
 /* 운동 (12·13): 리쿠 */
 .hs-riku-ex       { left: 41%;   top: 35%;  width: 21%;   height: 48%; }
 
-/* 운동 "예!" 버튼 — 말풍선(left 16% / width 68% / bottom 2% / aspect 1200:250) 안쪽, 질문 글자 바로 오른쪽의
+/* 운동 "예!" 버튼 — 말풍선(left 22% / width 56% / bottom 2% / aspect 1200:250) 안쪽, 질문 글자 바로 오른쪽의
    도아 님 표시(해칭) 자리(말풍선 오른쪽 끝에서 ~16.5%, 폭 14.5%·높이 39% of 말풍선)에 맞춰 줄임.
-   말풍선 기준값을 스테이지 기준으로 환산: right 100-84+0.165*68=27.2% / top 72.8+0.335*25.2=81.2% / w 14.5%*68=9.9% / h 39%*25.2=9.8% */
+   2026-12-29 말풍선 축소(68→56%)에 맞춰 재환산: right 100-78+0.165*56=31.2% / top 77.3+0.335*20.7=84.2% / w 14.5%*56=8.1% / h 39%*20.7=8.1% */
 .ex-yes {
   position: absolute;
-  right: 27.2%;
-  top: 81.2%;
-  width: 9.9%;
-  height: 9.8%;
+  right: 31.2%;
+  top: 84.2%;
+  width: 8.1%;
+  height: 8.1%;
   min-width: 0;
   min-height: 0;
   z-index: 7;
@@ -770,6 +778,37 @@ body.is-opening .google-ctl { display: none; }
 .main-menu.is-editing .menu-edit .ico-pencil { display: none; }
 .main-menu.is-editing .menu-edit .ico-check { display: block; }
 .main-menu.is-editing .menu-btn { outline: 2px dashed #C9A45A; outline-offset: -2px; }
+/* 2026-12-29 도아 님 요청(IMG_6715 빨간 동그라미): 브리핑 메뉴 3번째 버튼(이번 주 일정) 오른쪽 옆 빈 공간의 작은 달력 버튼.
+   누르면 '이번 주 일정' 옆 달력 버튼(.acc-cal-btn)과 같은 월간 달력 팝업(#calModal, openCalendar)이 열린다.
+   메뉴 세 버튼은 flex 로만 채워지므로 이 버튼은 position:absolute 로 빠져 레이아웃에 영향을 주지 않는다.
+   보이는 원 22px, ::after 투명 영역(inset -11px)으로 터치 44×44 확보. */
+.main-menu .menu-cal {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 84.1%;                      /* 3번째 버튼(이번 주 일정)의 세로 가운데 */
+  transform: translateY(-50%);
+  width: max(22px, calc(var(--px) * 54));
+  height: max(22px, calc(var(--px) * 54));
+  padding: 0;
+  border-radius: 50%;
+  border: max(1.5px, calc(var(--px) * 4)) solid #E2C98F;
+  background: #fff8ec;
+  color: #8A6A3A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  box-shadow: 0 2px 6px rgba(60, 40, 10, 0.25);
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.main-menu .menu-cal::after { content: ""; position: absolute; inset: -11px; border-radius: 50%; }
+.main-menu .menu-cal svg { width: 58%; height: 58%; display: block; pointer-events: none; }
+.main-menu .menu-cal:active { transform: translateY(-50%) scale(0.94); box-shadow: 0 1px 3px rgba(60, 40, 10, 0.25); }
+.main-menu .menu-cal:focus-visible { outline: 2px solid var(--green-line); outline-offset: 2px; }
+
 .main-menu .menu-btn b[contenteditable] {
   outline: none;
   cursor: text;
@@ -2178,7 +2217,7 @@ button.ex-status.is-done { color: var(--green-dark); text-shadow: 0 1px 0 rgba(2
 /* 아이리스 마스크는 width%만 바꿔 움직인다 (transform: scale은 box-shadow 두께까지 줄여 닫힘 상태가 검게 덮이지 않음).
    contain 을 쓰지 않고, 렌더링은 브라우저 레이어에 맡긴다 */
 
-/* 홈 장면(집 앞·집 안·축하)도 다른 씬과 같은 말풍선 값(.bubble 기본: left 16% / width 68% / bottom 2% / aspect-ratio 1200 / 250)을 쓴다 */
+/* 홈 장면(집 앞·집 안·축하)도 다른 씬과 같은 말풍선 값(.bubble 기본: left 22% / width 56% / bottom 2% / aspect-ratio 1200 / 250)을 쓴다 */
 
 /* ───────────── 오프닝 영상 (첫 진입 / ?opening=1) — 스테이지(16:9) 안에서 재생 ─────────────
    · 2026-12-21 도아 님 지시: 전체 화면 어두운 오버레이(position: fixed)로 페이지를 덮지 않는다.
